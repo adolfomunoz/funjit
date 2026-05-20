@@ -3,6 +3,8 @@
 #include <string>
 #include "function-impl.h"
 
+namespace funjit {
+
 /**
  * @brief This is a CRTP (Curiously Recurring Template Pattern) base class for all types in our JIT compiler.
  * 
@@ -11,9 +13,8 @@
 template<typename Self>
 class Type {
     std::shared_ptr<FunctionImpl<Self>> impl;
-protected:
-    Type(std::shared_ptr<FunctionImpl<Self>> impl) : impl(impl) {}
 public:
+    Type(std::shared_ptr<FunctionImpl<Self>> impl) : impl(impl) {}
     std::string generate() const {  return impl->generate(); }
     virtual std::string generate_type() const = 0;
 };
@@ -29,3 +30,5 @@ public:
         return std::to_string(data);
     }
 };
+
+} // namespace funjit

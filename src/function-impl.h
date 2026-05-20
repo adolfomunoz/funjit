@@ -2,6 +2,8 @@
 
 #include <string>
 
+namespace funjit {
+
 /**
  * @brief This class is the superclass of all classes that are going
  * to have a unique identifier. 
@@ -18,6 +20,8 @@ public:
     UniqueId() : id_(currentId++) {}
     unsigned long id() const { return id_; }
 };
+
+inline unsigned long UniqueId::currentId = 0;
 
 /**
  * @brief This is the implementation class for the Function template.
@@ -40,7 +44,7 @@ public:
     virtual ~FunctionImpl() = default;
     
     // Maybe we need to avoid implementing this for the general case
-    virtual std::string generate(Args&&... args) const = 0;
+    virtual std::string generate(const Args&... args) const = 0;
 };
 
 // Specialization for functions with zero parameters
@@ -53,13 +57,45 @@ public:
 };
 
 
-template<typename P1, typename P2, typename R>
-class BinaryOp : public FunctionImpl<P1, P2, R> {
+template<typename R, typename P1, typename P2>
+class BinaryOp : public FunctionImpl<R, P1, P2> {
     std::string op;
 public:
     BinaryOp(const std::string& operation) : op(operation) {}
     virtual ~BinaryOp() = default;
-    virtual std::string generate(P1&& arg1, P2&& arg2) const override {
+    virtual std::string generate(const P1& arg1, const P2& arg2) const override {
         return "(" + arg1.generate() + " " + op + " " + arg2.generate() + ")";
     }
 };
+
+template<typename R, typename... Args>
+class PrimitiveFunction : public FunctionImpl<R, Args...> {
+    std::string name;
+public:
+    PrimitiveFunction(const std::string& functionName) : name(functionName) {}
+    virtual ~PrimitiveFunction() = default;
+    virtual std::string generate(const Args&... args) const override {
+        std::string result = name + "(";
+        ((result += args.generate() + ", "), ...);
+        if constexpr (sizeof...(Args) > 0) {
+            result.pop_back(); // Remove the last space
+            result.pop_back(); // Remove the last comma
+        }
+        result += ")";
+        return result;
+    }
+};
+
+template<typename F, typename R, typename... Args>
+class UserFunction : public FunctionImpl<R, Args...> {
+    F func;
+public:
+    UserFunction(const F& func) : func(func) {}
+    UserFunction(F&& func) : func(std::move(func)) {}
+    virtual ~UserFunction() = default;
+    virtual std::string generate(const Args&... args) const override {
+        return func(args...).generate();
+    }
+};
+
+} // namespace funjit

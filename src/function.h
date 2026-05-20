@@ -1,6 +1,12 @@
 #pragma once
 #include <memory>
+#include <functional>
+#include <tuple>
+#include <type_traits>
 #include "function-impl.h"
+
+namespace funjit {
+
 
 /**
  * @brief This is going to represent a function in our JIT compiler. 
@@ -27,12 +33,12 @@ public:
 template<typename R, typename ... Args>
 class Solved : public FunctionImpl<R> {
     Function<Args..., R> func;
-    std::tuple<Args...> args;
+    std::tuple<std::decay_t<Args>...> args;
 public:
-    Solved(Function<Args..., R> func, Args&&... args) : 
-            func(func), args(std::forward<Args>(args)...) {}
+    Solved(Function<Args..., R> func, const Args&... args) : 
+            func(func), args(args...) {}
     virtual std::string generate() const override {
-        return func.generate(std::get<Args>(args)...);
+        return std::apply([&](const auto&... unpacked){ return func.generate(unpacked...); }, args);
     }
 };
 
@@ -40,11 +46,22 @@ public:
 template<typename P, typename R>
 class Function<P, R> {
     std::shared_ptr<FunctionImpl<R, P>> impl;
-public: 
-    Function(std::shared_ptr<FunctionImpl<R, P>> impl) : impl(impl) {}
-    std::string generate(P&& arg) const { return impl->generate(std::forward<P>(arg)); }
-    R operator()(P&& arg) const { 
-        return R(Solved<R, P>(*this, std::forward<P>(arg)));
+public:
+    template<typename F>
+    requires (std::is_invocable_r_v<R, F, P> &&
+    (!std::is_same_v<std::decay_t<F>, Function<P, R>>))
+    Function(F&& func) :
+        impl(std::make_shared<UserFunction<std::decay_t<F>, R, P>>(std::forward<F>(func))) {}
+
+    Function(std::shared_ptr<FunctionImpl<R, P>> impl) : 
+        impl(impl) {}
+
+    Function(const Function<P,R>& that) : 
+        impl(that.impl) {}
+
+    std::string generate(const P& arg) const { return impl->generate(arg); }
+    R operator()(const P& arg) const { 
+        return R(std::make_shared<Solved<R, P>>(*this, arg));
     }     
 };
 
@@ -53,11 +70,24 @@ template<typename P1, typename P2, typename R>
 class Function<P1, P2, R> {
     std::shared_ptr<FunctionImpl<R, P1, P2>> impl;
 public:
-    Function(std::shared_ptr<FunctionImpl<R, P1, P2>> impl) : impl(impl) {}
-    std::string generate(P1&& arg1, P2&& arg2) const { 
-        return impl->generate(std::forward<P1>(arg1), std::forward<P2>(arg2)); 
+    template<typename F>
+    requires (std::is_invocable_r_v<R, F, P1, P2> &&
+    (!std::is_same_v<std::decay_t<F>, Function<P1, P2, R>>))
+    Function(F&& func) :
+        impl(std::make_shared<UserFunction<std::decay_t<F>, R, P1, P2>>(std::forward<F>(func))) {}
+
+    Function(std::shared_ptr<FunctionImpl<R, P1, P2>> impl) : 
+        impl(impl) {}
+
+    Function(const Function<P1, P2, R>& that) : 
+        impl(that.impl) {}
+
+    std::string generate(const P1& arg1, const P2& arg2) const { 
+        return impl->generate(arg1, arg2); 
     }
-    R operator()(P1&& arg1, P2&& arg2) const { 
-        return R(Solved<R, P1, P2>(*this, std::forward<P1>(arg1), std::forward<P2>(arg2)));
+    R operator()(const P1& arg1, const P2& arg2) const { 
+        return R(std::make_shared<Solved<R, P1, P2>>(*this, arg1, arg2));
     }
 };
+
+} // namespace funjit
