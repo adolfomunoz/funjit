@@ -9,6 +9,9 @@ int main() {
     funjit::Float c = sqr(a+3.0f) + sqr(b);
 
     funjit::GeneratorCpp gen;
-    std::cout << funjit::generate(gen, c) << std::endl; 
+    std::string generated_code = funjit::generate(gen, c);
+    std::cout << "Generated C++ code:\n" << generated_code << std::endl << std::endl;    
+    float result = funjit::RuntimeCompiler::compile_and_run(generated_code);
+    std::cout << result << std::endl; 
     return 0;
 }
