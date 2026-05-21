@@ -20,7 +20,7 @@ public:
     Float(float value) : 
         Type<Float>(std::make_shared<Constant<Float, float>>(value)) {}
     
-    std::string generate_type() const override {
+    std::string type() const override {
         return "float";
     }
 };

@@ -37,8 +37,8 @@ class Solved : public FunctionImpl<R> {
 public:
     Solved(Function<Args..., R> func, const Args&... args) : 
             func(func), args(args...) {}
-    virtual std::string generate() const override {
-        return std::apply([&](const auto&... unpacked){ return func.generate(unpacked...); }, args);
+    virtual std::string generate(Generator& gen) const override {
+        return std::apply([&](const auto&... unpacked){ return func.generate(gen, unpacked...); }, args);
     }
 };
 
@@ -59,7 +59,7 @@ public:
     Function(const Function<P,R>& that) : 
         impl(that.impl) {}
 
-    std::string generate(const P& arg) const { return impl->generate(arg); }
+    std::string generate(Generator& gen, const P& arg) const { return impl->generate(gen, arg); }
     R operator()(const P& arg) const { 
         return R(std::make_shared<Solved<R, P>>(*this, arg));
     }     
@@ -82,8 +82,8 @@ public:
     Function(const Function<P1, P2, R>& that) : 
         impl(that.impl) {}
 
-    std::string generate(const P1& arg1, const P2& arg2) const { 
-        return impl->generate(arg1, arg2); 
+    std::string generate(Generator& gen, const P1& arg1, const P2& arg2) const { 
+        return impl->generate(gen, arg1, arg2); 
     }
     R operator()(const P1& arg1, const P2& arg2) const { 
         return R(std::make_shared<Solved<R, P1, P2>>(*this, arg1, arg2));

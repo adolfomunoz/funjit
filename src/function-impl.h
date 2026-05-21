@@ -1,6 +1,8 @@
 #pragma once
 
 #include <string>
+#include <atomic>
+#include "generator.h"
 
 namespace funjit {
 
@@ -13,7 +15,7 @@ namespace funjit {
  * 
  */
 class UniqueId {
-    static unsigned long currentId;
+    static std::atomic<unsigned long> currentId;
 protected:
     unsigned long id_;
 public:
@@ -21,7 +23,7 @@ public:
     unsigned long id() const { return id_; }
 };
 
-inline unsigned long UniqueId::currentId = 0;
+inline std::atomic<unsigned long> UniqueId::currentId = {0};
 
 /**
  * @brief This is the implementation class for the Function template.
@@ -44,7 +46,8 @@ public:
     virtual ~FunctionImpl() = default;
     
     // Maybe we need to avoid implementing this for the general case
-    virtual std::string generate(const Args&... args) const = 0;
+    virtual std::string generate(Generator& gen, const Args&... args) const = 0;
+ 
 };
 
 // Specialization for functions with zero parameters
@@ -53,7 +56,12 @@ class FunctionImpl<R> : public UniqueId {
 public:
     virtual ~FunctionImpl() = default;
 
-    virtual std::string generate() const = 0;
+    virtual std::string generate(Generator& gen) const = 0;
+    // This is used for the case where whatever value, it 
+    //  is so simple that doesn't need to be cached in a variable to avoid
+    //  being recalculated. For instance, a constant or a symbol are always simple,
+    //  but any other operation is not.
+    virtual bool is_simple() const { return false; }
 };
 
 
@@ -63,8 +71,8 @@ class BinaryOp : public FunctionImpl<R, P1, P2> {
 public:
     BinaryOp(const std::string& operation) : op(operation) {}
     virtual ~BinaryOp() = default;
-    virtual std::string generate(const P1& arg1, const P2& arg2) const override {
-        return "(" + arg1.generate() + " " + op + " " + arg2.generate() + ")";
+    virtual std::string generate(Generator& gen, const P1& arg1, const P2& arg2) const override {
+        return "(" + arg1.generate(gen) + " " + op + " " + arg2.generate(gen) + ")";
     }
 };
 
@@ -74,9 +82,9 @@ class PrimitiveFunction : public FunctionImpl<R, Args...> {
 public:
     PrimitiveFunction(const std::string& functionName) : name(functionName) {}
     virtual ~PrimitiveFunction() = default;
-    virtual std::string generate(const Args&... args) const override {
+    virtual std::string generate(Generator& gen, const Args&... args) const override {
         std::string result = name + "(";
-        ((result += args.generate() + ", "), ...);
+        ((result += args.generate(gen) + ", "), ...);
         if constexpr (sizeof...(Args) > 0) {
             result.pop_back(); // Remove the last space
             result.pop_back(); // Remove the last comma
@@ -93,8 +101,8 @@ public:
     UserFunction(const F& func) : func(func) {}
     UserFunction(F&& func) : func(std::move(func)) {}
     virtual ~UserFunction() = default;
-    virtual std::string generate(const Args&... args) const override {
-        return func(args...).generate();
+    virtual std::string generate(Generator& gen, const Args&... args) const override {
+        return func(args...).generate(gen);
     }
 };
 

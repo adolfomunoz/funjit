@@ -3,6 +3,7 @@
 #include <string>
 #include "function-impl.h"
 
+
 namespace funjit {
 
 /**
@@ -15,8 +16,15 @@ class Type {
     std::shared_ptr<FunctionImpl<Self>> impl;
 public:
     Type(std::shared_ptr<FunctionImpl<Self>> impl) : impl(impl) {}
-    std::string generate() const {  return impl->generate(); }
-    virtual std::string generate_type() const = 0;
+    std::string generate(Generator& gen) const {
+        if ((!impl->is_simple()) && (impl.use_count() > 1)) {
+            gen.assignment(type(), "v_" + std::to_string(impl->id()), impl->generate(gen));
+            return "v_" + std::to_string(impl->id());
+        } else {
+            return impl->generate(gen);
+        } 
+    }
+    virtual std::string type() const = 0;
 };
 
 template<typename T, typename Data>
@@ -26,9 +34,25 @@ public:
     Constant(const Data& data) : data(data) {}
     Constant(Data&& data) : data(std::move(data)) {}
     virtual ~Constant() = default;
-    virtual std::string generate() const {
+    virtual std::string generate(Generator& gen) const {
         return std::to_string(data);
     }
+    bool is_simple() const override { return true; }
 };
+
+/**
+template<typename T>
+class Symbol : public FunctionImpl<T> {
+    std::string name;
+public:
+    Symbol(const std::string& name) : name(name) {}
+    virtual ~Symbol() = default;
+    virtual std::string generate(Generator& gen) const {
+        return name;
+    }
+    bool is_simple() const override { return true; }
+};
+**/
+
 
 } // namespace funjit

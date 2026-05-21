@@ -17,7 +17,7 @@ public:
     Bool(bool value) : 
         Type<Bool>(std::make_shared<Constant<Bool, bool>>(value)) {}
     
-    std::string generate_type() const override {
+    std::string type() const override {
         return "bool";
     }
 };
