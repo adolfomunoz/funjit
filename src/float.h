@@ -5,6 +5,7 @@
 
 namespace funjit {
 
+
 /**
  * @brief This class represents a float type in our JIT compiler. 
  * 
@@ -19,10 +20,6 @@ public:
         Type<Float>(std::make_shared<Constant<Float, double>>(value)) {}
     Float(float value) : 
         Type<Float>(std::make_shared<Constant<Float, float>>(value)) {}
-    
-    std::string type() const override {
-        return "float";
-    }
 };
 
 Function<Float,Float,Float> _plus_(
@@ -94,5 +91,16 @@ Function<Float,Float,Bool> _geq_(
 inline Bool operator>=(const Float& a, const Float& b) {
     return _geq_(a, b);
 }
+
+
+/**
+ * @brief Specialization of the native type traits for our Float type. 
+ * This helps the code generator to identify the corect C++ type.
+ */
+template<>
+struct native<Float> {
+    using type = float;
+    static const char* type_name() { return "float"; }
+};
 
 } // namespace funjit

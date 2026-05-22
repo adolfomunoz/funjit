@@ -16,10 +16,6 @@ public:
 
     Bool(bool value) : 
         Type<Bool>(std::make_shared<Constant<Bool, bool>>(value)) {}
-    
-    std::string type() const override {
-        return "bool";
-    }
 };
 
 Function<Bool,Bool,Bool> _and_(
@@ -35,5 +31,15 @@ Function<Bool,Bool,Bool> _or_(
 inline Bool operator||(const Bool& a, const Bool& b) {
     return _or_(a, b);  
 }
+
+/**
+ * @brief Specialization of the native type traits for our Bool type.
+ */
+template<>
+struct native<Bool> {
+    using type = bool;
+    static const char* type_name() { return "bool"; }
+};
+
 
 } // namespace funjit

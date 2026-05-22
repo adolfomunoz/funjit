@@ -3,8 +3,19 @@
 #include <string>
 #include "function-impl.h"
 
-
 namespace funjit {
+
+/** 
+ * @brief This struct are the type traits that link the funjit type to the 
+ * specific C++ native type. Must be specialized at every funjit type.
+ */
+template<typename T>
+struct native {
+    using type = void; // Default to void, should be specialized for actual types
+    static const char* type_name() { return "void"; } // Default name, should be specialized
+};
+
+
 
 /**
  * @brief This is a CRTP (Curiously Recurring Template Pattern) base class for all types in our JIT compiler.
@@ -18,13 +29,23 @@ public:
     Type(std::shared_ptr<FunctionImpl<Self>> impl) : impl(impl) {}
     std::string generate(Generator& gen) const {
         if ((!impl->is_simple()) && (impl.use_count() > 1)) {
-            gen.assignment(type(), "v_" + std::to_string(impl->id()), impl->generate(gen));
+            gen.assignment(native<Self>::type_name(), "v_" + std::to_string(impl->id()), impl->generate(gen));
             return "v_" + std::to_string(impl->id());
         } else {
             return impl->generate(gen);
         } 
     }
-    virtual std::string type() const = 0;
+
+    /**
+     * @brief This function is not meant to be called directly by users. 
+     * It can be used to double check the generated code.
+     * 
+     * @param gen 
+     * @return std::string 
+     */
+    std::string jit_code(Generator& gen) const {
+        gen.code(native<Self>::type_name(), "jit_func", impl->generate(gen));
+    }
 };
 
 template<typename T, typename Data>

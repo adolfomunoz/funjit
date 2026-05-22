@@ -2,3 +2,4 @@
 #include "src/bool.h"
 #include "src/function.h"
 #include "src/generator-cpp.h"
+#include "src/jit.h"
