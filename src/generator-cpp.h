@@ -28,6 +28,11 @@ class GeneratorCpp : public Generator {
     mutable void* handle = nullptr; // POSIX handle for .so
     #endif
 public:
+    void reset() override {
+        assignments.clear();
+        declaredVariables.clear();
+    }
+    
     // Destructor to ensure any loaded library is freed
     ~GeneratorCpp() {
         if (handle) {
@@ -95,7 +100,7 @@ public:
             FreeLibrary(handle);
             handle = nullptr;
         }
-        HMODULE handle = LoadLibraryA(lib_filename.c_str());
+        handle = LoadLibraryA(lib_filename.c_str());
         if (!handle) {
             throw std::runtime_error("JIT Error: Failed to load compiled DLL.");
         }
@@ -111,7 +116,7 @@ public:
             handle = nullptr;
         }
         // POSIX Linker Execution
-        void* handle = dlopen(lib_filename.c_str(), RTLD_LAZY);
+        handle = dlopen(lib_filename.c_str(), RTLD_LAZY);
         if (!handle) {
             throw std::runtime_error("JIT Error: Failed to load .so library: " + std::string(dlerror()));
         }

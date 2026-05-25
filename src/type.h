@@ -1,6 +1,8 @@
 #pragma once
 #include <memory>
 #include <string>
+#include <sstream>
+#include <iomanip>
 #include "function-impl.h"
 
 namespace funjit {
@@ -56,7 +58,15 @@ public:
     Constant(Data&& data) : data(std::move(data)) {}
     virtual ~Constant() = default;
     virtual std::string generate(Generator& gen) const {
-        return std::to_string(data);
+        if constexpr (std::is_same_v<Data, bool>) {
+            return data ? "true" : "false";
+        } else if constexpr (std::is_floating_point_v<Data>) {
+            std::ostringstream ss;
+            ss << std::scientific << std::setprecision(16) << data;
+            return ss.str();
+        } else {
+            return std::to_string(data);
+        }
     }
     bool is_simple() const override { return true; }
 };

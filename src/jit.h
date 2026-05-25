@@ -18,11 +18,13 @@ namespace funjit {
      */
     template<typename T>
     std::string code(Generator& gen,const T& value) {
+        gen.reset();
         return gen.code(native<T>::type_name(), "jit_func", value.generate(gen));
     }
 
     template<typename T>
     native<T>::type jit(Generator& gen, const T& value) {
+        gen.reset();
         std::string generated_code = code(gen, value);
         void* raw_func_ptr = gen.raw_function_pointer("jit_func", generated_code);
         using JitFuncType = native<T>::type(*)();
