@@ -6,7 +6,13 @@ int main() {
     funjit::Float b = 4.0f;
     funjit::Function<funjit::Float, funjit::Float> sqr = [](funjit::Float x) -> funjit::Float { return x * x; };
 
-    funjit::Float c = sqr(a+3.0f) + sqr(b);
+    funjit::Function<funjit::Float, funjit::Float, funjit::Float> hypot2 = 
+        [](funjit::Float x, funjit::Float y) -> funjit::Float { 
+            return x * x + y * y; 
+        };
+    
+    funjit::Float c =sqr(a+3.0f) + (hypot2(1.0)*sqr)(b);
+
 
     funjit::GeneratorCpp gen;
     std::string generated_code = funjit::code(gen, c);

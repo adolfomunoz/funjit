@@ -43,6 +43,7 @@ template<typename Result, typename ... Args>
 class FunctionImpl : public UniqueId {
 
 public:
+//    FunctionImpl() { std::cout << "Constructing " << this->id() << std::endl; }
     virtual ~FunctionImpl() = default;
     
     // Maybe we need to avoid implementing this for the general case
@@ -54,6 +55,7 @@ public:
 template<typename R>
 class FunctionImpl<R> : public UniqueId {
 public:
+//    FunctionImpl() { std::cout << "Constructing " << this->id() << std::endl; }
     virtual ~FunctionImpl() = default;
 
     virtual std::string generate(Generator& gen) const = 0;

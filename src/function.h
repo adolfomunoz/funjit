@@ -42,18 +42,6 @@ public:
     }
 };
 
-template<typename R, typename ... Args>
-class Solved<R, std::tuple<Args...>> : public FunctionImpl<R> {
-    Function<Args..., R> func;
-    std::tuple<std::decay_t<Args>...> args;
-public:
-    Solved(Function<Args..., R> func, const std::tuple<Args...>& args) : 
-            func(func), args(args) {}
-    virtual std::string generate(Generator& gen) const override {
-        return std::apply([&](const auto&... unpacked){ return func.generate(gen, unpacked...); }, args);
-    }
-};
-
 // Specialization for functions with one parameter
 template<typename P, typename R>
 class Function<P, R> {
@@ -77,35 +65,13 @@ public:
     std::string generate(Generator& gen, const P& arg) const { return impl->generate(gen, arg); }
     R operator()(const P& arg) const { 
         return R(std::make_shared<Solved<R, P>>(*this, arg));
-    }     
-};
-
-
-// Specialization for functions with two parameters
-template<typename P1, typename P2, typename R>
-class Function<P1, P2, R> {
-    std::shared_ptr<FunctionImpl<R, P1, P2>> impl;
-public:
-    using return_type = R;
-    using arguments_tuple = std::tuple<P1, P2>;
-
-    template<typename F>
-    requires std::is_invocable_r_v<R, F, P1, P2> && 
-        (!std::is_same_v<std::decay_t<F>, Function<P1, P2, R>>)
-    Function(F&& func) :
-        impl(std::make_shared<UserFunction<std::decay_t<F>, R, P1, P2>>(std::forward<F>(func))) {}
-
-    Function(std::shared_ptr<FunctionImpl<R, P1, P2>> impl) : 
-        impl(impl) {}
-
-    Function(const Function<P1, P2, R>& that) : 
-        impl(that.impl) {}
-
-    std::string generate(Generator& gen, const P1& arg1, const P2& arg2) const { 
-        return impl->generate(gen, arg1, arg2); 
     }
-    R operator()(const P1& arg1, const P2& arg2) const { 
-        return R(std::make_shared<Solved<R, P1, P2>>(*this, arg1, arg2));
+    
+    template<typename Q>
+    Function<Q, R> operator*(Function<Q, P> next) const {
+        return [*this, next](const Q& arg) {
+            return (*this)(next(arg));
+        };
     }
 };
 
@@ -113,30 +79,49 @@ public:
 template<typename R, typename T>
 struct function_bridge {};
 
-template<typename R, typename... Args>
-struct function_bridge<R, std::tuple<Args...>> {
+template<typename R, typename P1, typename ... Args>
+class Curried : public FunctionImpl<R, Args...> {
+    Function<P1,Args..., R> func;
+    P1 arg1;
+public:
+    Curried(Function<P1,Args..., R> func, const P1& arg1) : 
+            func(func), arg1(arg1) {}
+
+    virtual std::string generate(Generator& gen, const Args&... args) const override {
+        return func.generate(gen, arg1, args...);
+    }
+
+};
+
+template<typename R, typename P1, typename... Args>
+struct function_bridge<R, std::tuple<P1, Args...>> {
 protected:
-    std::shared_ptr<FunctionImpl<R, Args...>> impl;
+    std::shared_ptr<FunctionImpl<R, P1,Args...>> impl;
 public:
     template<typename F>
-    requires (std::is_invocable_r_v<R, F, Args...> && 
-    (!std::is_same_v<std::decay_t<F>, Function<Args..., R>>))
+    requires (std::is_invocable_r_v<R, F, P1, Args...> && 
+    (!std::is_same_v<std::decay_t<F>, Function<P1, Args..., R>>) &&
+    (!std::is_same_v<std::decay_t<F>, function_bridge<R, std::tuple<P1, Args...>>>))
     function_bridge(F&& func) :
-        impl(std::make_shared<UserFunction<std::decay_t<F>, R, Args...>>(std::forward<F>(func))) {}
+        impl(std::make_shared<UserFunction<std::decay_t<F>, R, P1, Args...>>(std::forward<F>(func))) {}
     
-        function_bridge(std::shared_ptr<FunctionImpl<R, Args...>> impl) : 
+        function_bridge(std::shared_ptr<FunctionImpl<R, P1, Args...>> impl) : 
         impl(impl) {}
 
-    function_bridge(const function_bridge<R, std::tuple<Args...>>& that) : 
+    function_bridge(const function_bridge<R, std::tuple<P1, Args...>>& that) : 
         impl(that.impl) {}
 
-    std::string generate(Generator& gen, const Args&... args) const { 
-        return impl->generate(gen, args...); 
+    std::string generate(Generator& gen, const P1& arg1, const Args&... args) const { 
+        return impl->generate(gen, arg1, args...); 
     }
-    R operator()(const Args&... args) const { 
-        return R(std::make_shared<Solved<R, Args...>>(*this, args...));
+    
+    R operator()(const P1& arg1, const Args&... args) const { 
+        return R(std::make_shared<Solved<R, P1, Args...>>(Function<P1, Args..., R>(this->impl), arg1, args...));
     }
 
+    Function<Args..., R> operator()(const P1& arg1) const {
+        return Function<Args..., R>(std::make_shared<Curried<R, P1, Args...>>(Function<P1, Args..., R>(this->impl), arg1));
+    }
 };
 
 // Specialization for arbitrary parameters functions with two parameters
