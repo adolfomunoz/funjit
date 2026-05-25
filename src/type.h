@@ -35,17 +35,6 @@ public:
             return impl->generate(gen);
         } 
     }
-
-    /**
-     * @brief This function is not meant to be called directly by users. 
-     * It can be used to double check the generated code.
-     * 
-     * @param gen 
-     * @return std::string 
-     */
-    std::string jit_code(Generator& gen) const {
-        gen.code(native<Self>::type_name(), "jit_func", impl->generate(gen));
-    }
 };
 
 template<typename T, typename Data>
