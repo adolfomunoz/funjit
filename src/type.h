@@ -1,4 +1,5 @@
 #pragma once
+#include <concepts>
 #include <memory>
 #include <string>
 #include <sstream>
@@ -59,6 +60,14 @@ public:
     }
     bool is_simple() const override { return true; }
 };
+
+/**
+ * @brief Concept that verifies a class cleanly and publicly inherits 
+ * from the Type<Self> CRTP base class so it is a concrete funjit type.
+ */
+template<typename T>
+concept ConcreteType = std::derived_from<T, Type<T>>;
+
 
 /**
 template<typename T>

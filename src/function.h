@@ -4,6 +4,7 @@
 #include <tuple>
 #include <type_traits>
 #include "function-impl.h"
+#include "generic.h"
 
 namespace funjit {
 
@@ -28,22 +29,22 @@ public:
 
 };
 
-// Specialization for functions with zero parameters are types.
-
-template<typename R, typename ... Args>
-class Solved : public FunctionImpl<R> {
-    Function<Args..., R> func;
-    std::tuple<std::decay_t<Args>...> args;
+template<typename R, typename P1, typename ... Args>
+class Curried : public FunctionImpl<R, Args...> {
+    Function<P1,Args..., R> func;
+    P1 arg1;
 public:
-    Solved(Function<Args..., R> func, const Args&... args) : 
-            func(func), args(args...) {}
-    virtual std::string generate(Generator& gen) const override {
-        return std::apply([&](const auto&... unpacked){ return func.generate(gen, unpacked...); }, args);
+    Curried(Function<P1,Args..., R> func, const P1& arg1) : 
+            func(func), arg1(arg1) {}
+
+    virtual std::string generate(Generator& gen, const Args&... args) const override {
+        return func.generate(gen, arg1, args...);
     }
 };
 
 // Specialization for functions with one parameter
 template<typename P, typename R>
+requires (ConcreteType<P> && ConcreteType<R>)
 class Function<P, R> {
     std::shared_ptr<FunctionImpl<R, P>> impl;
 public:
@@ -64,7 +65,7 @@ public:
 
     std::string generate(Generator& gen, const P& arg) const { return impl->generate(gen, arg); }
     R operator()(const P& arg) const { 
-        return R(std::make_shared<Solved<R, P>>(*this, arg));
+        return R(std::make_shared<Curried<R, P>>(*this, arg));
     }
     
     template<typename Q>
@@ -78,20 +79,6 @@ public:
 
 template<typename R, typename T>
 struct function_bridge {};
-
-template<typename R, typename P1, typename ... Args>
-class Curried : public FunctionImpl<R, Args...> {
-    Function<P1,Args..., R> func;
-    P1 arg1;
-public:
-    Curried(Function<P1,Args..., R> func, const P1& arg1) : 
-            func(func), arg1(arg1) {}
-
-    virtual std::string generate(Generator& gen, const Args&... args) const override {
-        return func.generate(gen, arg1, args...);
-    }
-
-};
 
 template<typename R, typename P1, typename... Args>
 struct function_bridge<R, std::tuple<P1, Args...>> {
@@ -115,17 +102,18 @@ public:
         return impl->generate(gen, arg1, args...); 
     }
     
-    R operator()(const P1& arg1, const Args&... args) const { 
-        return R(std::make_shared<Solved<R, P1, Args...>>(Function<P1, Args..., R>(this->impl), arg1, args...));
-    }
-
     Function<Args..., R> operator()(const P1& arg1) const {
         return Function<Args..., R>(std::make_shared<Curried<R, P1, Args...>>(Function<P1, Args..., R>(this->impl), arg1));
+    }
+
+    R operator()(const P1& arg1, const Args&... args) const { 
+        return (*this)(arg1)(args...);
     }
 };
 
 // Specialization for arbitrary parameters functions with two parameters
 template<typename P1, typename... Rest>
+requires (ConcreteType<P1> && (ConcreteType<Rest> && ...))
 class Function<P1, Rest...> : 
     public function_bridge<typename Function<Rest...>::return_type, 
     decltype(std::tuple_cat(
