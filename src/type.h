@@ -26,11 +26,11 @@ struct native {
  * @tparam Self 
  */
 template<typename Self>
-class Type {
+class Type : public Generable {
     std::shared_ptr<FunctionImpl<Self>> impl;
 public:
     Type(std::shared_ptr<FunctionImpl<Self>> impl) : impl(impl) {}
-    std::string generate(Generator& gen) const {
+    std::string generate(Generator& gen) const override {
         if ((!impl->is_simple()) && (impl.use_count() > 1)) {
             gen.assignment(native<Self>::type_name(), "v_" + std::to_string(impl->id()), impl->generate(gen));
             return "v_" + std::to_string(impl->id());

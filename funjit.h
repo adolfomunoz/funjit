@@ -3,3 +3,4 @@
 #include "src/function.h"
 #include "src/generator-cpp.h"
 #include "src/jit.h"
+#include "src/typeinfo.h"

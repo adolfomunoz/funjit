@@ -42,6 +42,32 @@ public:
     }
 };
 
+/**
+ * @brief For generic replacement: replaces every instance of type G with type C
+ * within type T.
+ * 
+ * @tparam G 
+ * @tparam C 
+ * @tparam T 
+ */
+template<typename G, typename C, typename T>
+requires (GenericType<G> && ConcreteType<C>)
+struct replacement {
+    using type = T; // Default to T, should be specialized for actual replacements
+};
+
+template<typename G, typename C>
+requires (GenericType<G> && ConcreteType<C>)
+struct replacement<G, C, G> {
+    using type = C; // Replace G with C
+};
+
+template<typename G, typename C, typename... Args>
+requires (GenericType<G> && ConcreteType<C>)
+struct replacement<G, C, Function<Args...>> {
+    using type = Function<typename replacement<G, C, Args>::type...>;
+};
+
 // Specialization for functions with one parameter
 template<typename P, typename R>
 requires (ConcreteType<P> && ConcreteType<R>)
@@ -69,6 +95,7 @@ public:
     }
     
     template<typename Q>
+    requires (ConcreteType<Q>)
     Function<Q, R> operator*(Function<Q, P> next) const {
         return [*this, next](const Q& arg) {
             return (*this)(next(arg));

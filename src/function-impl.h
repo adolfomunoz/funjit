@@ -2,6 +2,7 @@
 
 #include <string>
 #include <atomic>
+#include <vector>
 #include "generator.h"
 
 namespace funjit {
@@ -24,6 +25,17 @@ public:
 };
 
 inline std::atomic<unsigned long> UniqueId::currentId = {0};
+
+/**
+ * @brief This represents anything that can be directly generated into expressions
+ * and code.
+ * 
+ */
+class Generable {
+public:
+    virtual ~Generable() = default;
+    virtual std::string generate(Generator& gen) const = 0;
+};
 
 /**
  * @brief This is the implementation class for the Function template.
@@ -53,12 +65,14 @@ public:
 
 // Specialization for functions with zero parameters
 template<typename R>
-class FunctionImpl<R> : public UniqueId {
+class FunctionImpl<R> : public UniqueId, public Generable {
 public:
 //    FunctionImpl() { std::cout << "Constructing " << this->id() << std::endl; }
     virtual ~FunctionImpl() = default;
 
-    virtual std::string generate(Generator& gen) const = 0;
+    //This comes from the parent generable interface so we comment it
+    // virtual std::string generate(Generator& gen) const = 0;
+    
     // This is used for the case where whatever value, it 
     //  is so simple that doesn't need to be cached in a variable to avoid
     //  being recalculated. For instance, a constant or a symbol are always simple,

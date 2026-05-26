@@ -11,6 +11,7 @@ int main() {
             return x * x + y * y; 
         };
     
+    std::cout<< "hypot2 type: " << funjit::TypeInfo<decltype(hypot2)>::name() << std::endl;
     funjit::Float c =sqr(a+3.0f) + (hypot2(1.0)*sqr)(b);
 
 
