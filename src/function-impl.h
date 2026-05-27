@@ -44,35 +44,17 @@ public:
  * It follows a PIMPL pattern, so the user only interacts with the Function class,
  * which holds a pointer to an instance of this class.
  * 
- * Note that this class should never be used directly for inheritance.
- * The generate method here includes the return type in the paramter pack
- * so below we have specializations for different numbers of parameters.
- * 
- * @tparam T The parameter pack of a function. The rightmost type is the
- * return type, and the rest are the parameter types.
+ * Note that this class should never be used directly.
  */
-template<typename Result, typename ... Args>
 class FunctionImpl : public UniqueId {
 
 public:
 //    FunctionImpl() { std::cout << "Constructing " << this->id() << std::endl; }
     virtual ~FunctionImpl() = default;
     
-    // Maybe we need to avoid implementing this for the general case
-    virtual std::string generate(Generator& gen, const Args&... args) const = 0;
+    virtual std::string generate(Generator& gen, 
+        const std::vector<const Generable*>& args = {}) const = 0;
  
-};
-
-// Specialization for functions with zero parameters
-template<typename R>
-class FunctionImpl<R> : public UniqueId, public Generable {
-public:
-//    FunctionImpl() { std::cout << "Constructing " << this->id() << std::endl; }
-    virtual ~FunctionImpl() = default;
-
-    //This comes from the parent generable interface so we comment it
-    // virtual std::string generate(Generator& gen) const = 0;
-    
     // This is used for the case where whatever value, it 
     //  is so simple that doesn't need to be cached in a variable to avoid
     //  being recalculated. For instance, a constant or a symbol are always simple,
@@ -81,27 +63,30 @@ public:
 };
 
 
-template<typename R, typename P1, typename P2>
-class BinaryOp : public FunctionImpl<R, P1, P2> {
+class BinaryOp : public FunctionImpl {
     std::string op;
 public:
     BinaryOp(const std::string& operation) : op(operation) {}
     virtual ~BinaryOp() = default;
-    virtual std::string generate(Generator& gen, const P1& arg1, const P2& arg2) const override {
-        return "(" + arg1.generate(gen) + " " + op + " " + arg2.generate(gen) + ")";
+    virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args) const override {
+        if (args.size() != 2) {
+            throw std::invalid_argument("BinaryOp requires exactly two arguments");
+        }
+        return "(" + args[0]->generate(gen) + " " + op + " " + args[1]->generate(gen) + ")";
     }
 };
 
-template<typename R, typename... Args>
-class PrimitiveFunction : public FunctionImpl<R, Args...> {
+class PrimitiveFunction : public FunctionImpl {
     std::string name;
 public:
     PrimitiveFunction(const std::string& functionName) : name(functionName) {}
     virtual ~PrimitiveFunction() = default;
-    virtual std::string generate(Generator& gen, const Args&... args) const override {
+    virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args) const override {
         std::string result = name + "(";
-        ((result += args.generate(gen) + ", "), ...);
-        if constexpr (sizeof...(Args) > 0) {
+        for (const auto& arg : args) {
+            result += arg->generate(gen) + ", ";
+        }
+        if (!args.empty()) {
             result.pop_back(); // Remove the last space
             result.pop_back(); // Remove the last comma
         }
@@ -111,14 +96,14 @@ public:
 };
 
 template<typename F, typename R, typename... Args>
-class UserFunction : public FunctionImpl<R, Args...> {
+class UserFunction : public FunctionImpl {
     F func;
 public:
     UserFunction(const F& func) : func(func) {}
     UserFunction(F&& func) : func(std::move(func)) {}
     virtual ~UserFunction() = default;
-    virtual std::string generate(Generator& gen, const Args&... args) const override {
-        return func(args...).generate(gen);
+    virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args) const override {
+        return func(args).generate(gen);
     }
 };
 
