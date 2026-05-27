@@ -27,9 +27,9 @@ struct native {
  */
 template<typename Self>
 class Type : public Generable {
-    std::shared_ptr<FunctionImpl<Self>> impl;
+    std::shared_ptr<FunctionImpl> impl;
 public:
-    Type(std::shared_ptr<FunctionImpl<Self>> impl) : impl(impl) {}
+    Type(std::shared_ptr<FunctionImpl> impl) : impl(impl) {}
     std::string generate(Generator& gen) const override {
         if ((!impl->is_simple()) && (impl.use_count() > 1)) {
             gen.assignment(native<Self>::type_name(), "v_" + std::to_string(impl->id()), impl->generate(gen));
@@ -40,14 +40,14 @@ public:
     }
 };
 
-template<typename T, typename Data>
-class Constant : public FunctionImpl<T> {
+template<typename Data>
+class Constant : public FunctionImpl {
     Data data;
 public:
     Constant(const Data& data) : data(data) {}
     Constant(Data&& data) : data(std::move(data)) {}
     virtual ~Constant() = default;
-    virtual std::string generate(Generator& gen) const {
+    virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args = {}) const override{
         if constexpr (std::is_same_v<Data, bool>) {
             return data ? "true" : "false";
         } else if constexpr (std::is_floating_point_v<Data>) {

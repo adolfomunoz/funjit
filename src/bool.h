@@ -15,18 +15,18 @@ public:
     using Type<Bool>::Type; // Inherit the constructor from Type
 
     Bool(bool value) : 
-        Type<Bool>(std::make_shared<Constant<Bool, bool>>(value)) {}
+        Type<Bool>(std::make_shared<Constant<bool>>(value)) {}
 };
 
 Function<Bool,Bool,Bool> _and_(
-    std::make_shared<BinaryOp<Bool, Bool, Bool>>("&&"));
+    std::make_shared<BinaryOp>("&&"));
 
 inline Bool operator&&(const Bool& a, const Bool& b) {
     return _and_(a, b);
 }
 
 Function<Bool,Bool,Bool> _or_(
-    std::make_shared<BinaryOp<Bool, Bool, Bool>>("||"));
+    std::make_shared<BinaryOp>("||"));
 
 inline Bool operator||(const Bool& a, const Bool& b) {
     return _or_(a, b);  

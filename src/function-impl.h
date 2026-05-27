@@ -99,11 +99,26 @@ template<typename F, typename R, typename... Args>
 class UserFunction : public FunctionImpl {
     F func;
 public:
+// Helper function that uses a parameter pack expansion (Is...) to unpack the vector
+    template<size_t... Is>
+    std::string generate_with_tuple(Generator& gen, const std::vector<const Generable*>& args, std::index_sequence<Is...>) const {
+        using ArgTuple = std::tuple<Args...>;
+        
+        // 1. Convert each raw Generable* back into its respective frontend type
+        // 2. Pass them all as distinct arguments into the lambda
+        return func(
+            *static_cast<const typename std::tuple_element<Is, ArgTuple>::type*>(args[Is])...
+        ).generate(gen);
+    }
+
+public:
     UserFunction(const F& func) : func(func) {}
     UserFunction(F&& func) : func(std::move(func)) {}
     virtual ~UserFunction() = default;
+
     virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args) const override {
-        return func(args).generate(gen);
+        // Create an index sequence matching the number of arguments (e.g., 0, 1, 2...)
+        return generate_with_tuple(gen, args, std::make_index_sequence<sizeof...(Args)>{});
     }
 };
 

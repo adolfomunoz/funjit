@@ -24,21 +24,23 @@ namespace funjit {
  */
 template<typename ... T>
 class Function {
-    std::shared_ptr<FunctionImpl<T...>> impl;
+    std::shared_ptr<FunctionImpl> impl;
 public:
 
 };
 
 template<typename R, typename P1, typename ... Args>
-class Curried : public FunctionImpl<R, Args...> {
+class Curried : public FunctionImpl {
     Function<P1,Args..., R> func;
     P1 arg1;
 public:
     Curried(Function<P1,Args..., R> func, const P1& arg1) : 
             func(func), arg1(arg1) {}
 
-    virtual std::string generate(Generator& gen, const Args&... args) const override {
-        return func.generate(gen, arg1, args...);
+    virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args) const override {
+        std::vector<const Generable*> new_args = {&arg1};
+        new_args.insert(new_args.end(), args.begin(), args.end());
+        return func.get_impl()->generate(gen, new_args);
     }
 };
 
@@ -72,10 +74,12 @@ struct replacement<G, C, Function<Args...>> {
 template<typename P, typename R>
 requires (ConcreteType<P> && ConcreteType<R>)
 class Function<P, R> {
-    std::shared_ptr<FunctionImpl<R, P>> impl;
+    std::shared_ptr<FunctionImpl> impl;
 public:
     using return_type = R;
     using arguments_tuple = std::tuple<P>;
+
+    std::shared_ptr<FunctionImpl> get_impl() const { return impl; }
 
     template<typename F>
     requires std::is_invocable_r_v<R, F, P> && 
@@ -83,7 +87,7 @@ public:
     Function(F&& func) :
         impl(std::make_shared<UserFunction<std::decay_t<F>, R, P>>(std::forward<F>(func))) {}
 
-    Function(std::shared_ptr<FunctionImpl<R, P>> impl) : 
+    Function(std::shared_ptr<FunctionImpl> impl) : 
         impl(impl) {}
 
     Function(const Function<P,R>& that) : 
@@ -110,8 +114,10 @@ struct function_bridge {};
 template<typename R, typename P1, typename... Args>
 struct function_bridge<R, std::tuple<P1, Args...>> {
 protected:
-    std::shared_ptr<FunctionImpl<R, P1,Args...>> impl;
+    std::shared_ptr<FunctionImpl> impl;
 public:
+    std::shared_ptr<FunctionImpl> get_impl() const { return impl; }
+
     template<typename F>
     requires (std::is_invocable_r_v<R, F, P1, Args...> && 
     (!std::is_same_v<std::decay_t<F>, Function<P1, Args..., R>>) &&
@@ -119,7 +125,7 @@ public:
     function_bridge(F&& func) :
         impl(std::make_shared<UserFunction<std::decay_t<F>, R, P1, Args...>>(std::forward<F>(func))) {}
     
-        function_bridge(std::shared_ptr<FunctionImpl<R, P1, Args...>> impl) : 
+        function_bridge(std::shared_ptr<FunctionImpl> impl) : 
         impl(impl) {}
 
     function_bridge(const function_bridge<R, std::tuple<P1, Args...>>& that) : 
