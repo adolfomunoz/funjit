@@ -14,19 +14,14 @@ struct TypeInfo {
     }
 };
 
-template<>
-struct TypeInfo<generic::a> {
+template<typename T>
+requires GenericType<T>
+struct TypeInfo<T> {
     static std::string name() {
-        return "a";
+        return T::generic_name();
     }
 };
 
-template<>
-struct TypeInfo<generic::b> {
-    static std::string name() {
-        return "b";
-    }
-};
 
 template<>
 struct TypeInfo<Float> {
@@ -42,61 +37,6 @@ struct TypeInfo<Bool> {
     }
 };
 
-template<>
-struct TypeInfo<generic::c> {
-    static std::string name() {
-        return "c";
-    }
-};
-
-template<>
-struct TypeInfo<generic::d> {
-    static std::string name() {
-        return "d";
-    }
-};
-
-template<>
-struct TypeInfo<generic::e> {
-    static std::string name() {
-        return "e";
-    }
-};
-
-template<>
-struct TypeInfo<generic::f> {
-    static std::string name() {
-        return "f";
-    }
-};
-
-template<>
-struct TypeInfo<generic::g> {
-    static std::string name() {
-        return "g";
-    }
-};
-
-template<>
-struct TypeInfo<generic::h> {
-    static std::string name() {
-        return "h";
-    }
-};
-
-template<>
-struct TypeInfo<generic::i> {
-    static std::string name() {
-        return "i";
-    }
-};
-
-template<>
-struct TypeInfo<generic::j> {
-    static std::string name() {
-        return "j";
-    }
-};
 
 // Helper to get an arg's name, wrapping Function types in parentheses.
 // The Function specialization is defined after TypeInfo<Function<...>>,
@@ -120,4 +60,14 @@ template<typename... FArgs>
 struct TypeName<Function<FArgs...>> {
     static std::string get() { return "(" + TypeInfo<Function<FArgs...>>::name() + ")"; }
 };
+
+template<typename T>
+struct TypeOf {
+    std::string name() const { return TypeInfo<T>::name(); }
+};
+
+template<typename T>
+TypeOf<T> type_of(const T&) { return {}; }
+
+
 } // namespace funjit

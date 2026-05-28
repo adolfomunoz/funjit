@@ -29,18 +29,25 @@ public:
 
 };
 
-template<typename R, typename P1, typename ... Args>
+template<typename T>
+concept FunjitType = ConcreteType<T> || GenericType<T>;
+
+template<typename P1>
 class Curried : public FunctionImpl {
-    Function<P1,Args..., R> func;
+    std::shared_ptr<FunctionImpl> func;
+    unsigned int num_args;
     P1 arg1;
 public:
-    Curried(Function<P1,Args..., R> func, const P1& arg1) : 
-            func(func), arg1(arg1) {}
+    Curried(std::shared_ptr<FunctionImpl> func, unsigned int num_args, const P1& arg1) : 
+            func(func), num_args(num_args), arg1(arg1) {}
 
     virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args) const override {
+        if (args.size() != num_args) {
+            throw std::invalid_argument("Expected " + std::to_string(num_args) + " arguments, but got " + std::to_string(args.size()));
+        }
         std::vector<const Generable*> new_args = {&arg1};
         new_args.insert(new_args.end(), args.begin(), args.end());
-        return func.get_impl()->generate(gen, new_args);
+        return func->generate(gen, new_args);
     }
 };
 
@@ -70,9 +77,16 @@ struct replacement<G, C, Function<Args...>> {
     using type = Function<typename replacement<G, C, Args>::type...>;
 };
 
+template<typename R, typename T>
+struct function_bridge {};
+
+template<typename T> struct is_function : std::false_type {};
+template<typename... Args> struct is_function<Function<Args...>> : std::true_type {};
+template<typename R, typename T> struct is_function<function_bridge<R, T>> : std::true_type {};
+
 // Specialization for functions with one parameter
 template<typename P, typename R>
-requires (ConcreteType<P> && ConcreteType<R>)
+requires (FunjitType<P> && FunjitType<R>)
 class Function<P, R> {
     std::shared_ptr<FunctionImpl> impl;
 public:
@@ -82,8 +96,7 @@ public:
     std::shared_ptr<FunctionImpl> get_impl() const { return impl; }
 
     template<typename F>
-    requires std::is_invocable_r_v<R, F, P> && 
-        (!std::is_same_v<std::decay_t<F>, Function<P, R>>)
+    requires std::is_invocable_r_v<R, F, P> && (!is_function<std::decay_t<F>>::value)
     Function(F&& func) :
         impl(std::make_shared<UserFunction<std::decay_t<F>, R, P>>(std::forward<F>(func))) {}
 
@@ -94,13 +107,20 @@ public:
         impl(that.impl) {}
 
     std::string generate(Generator& gen, const P& arg) const { return impl->generate(gen, arg); }
-    R operator()(const P& arg) const { 
-        return R(std::make_shared<Curried<R, P>>(*this, arg));
+    
+    R operator()(const P& arg) const requires (ConcreteType<P>){ 
+        return R(std::make_shared<Curried<P>>(impl, 0, arg));
+    }
+
+    template<typename T>
+    typename replacement<P, T, R>::type operator()(const T& arg) const requires (GenericType<P> && ConcreteType<T>){
+        return typename replacement<P, T, R>::type(
+            std::make_shared< Curried<T> >(impl, 0, arg)
+        );
     }
     
     template<typename Q>
-    requires (ConcreteType<Q>)
-    Function<Q, R> operator*(Function<Q, P> next) const {
+    Function<Q, R> operator*(Function<Q, P> next) const requires (ConcreteType<P>) {
         return [*this, next](const Q& arg) {
             return (*this)(next(arg));
         };
@@ -108,8 +128,6 @@ public:
 };
 
 
-template<typename R, typename T>
-struct function_bridge {};
 
 template<typename R, typename P1, typename... Args>
 struct function_bridge<R, std::tuple<P1, Args...>> {
@@ -119,9 +137,7 @@ public:
     std::shared_ptr<FunctionImpl> get_impl() const { return impl; }
 
     template<typename F>
-    requires (std::is_invocable_r_v<R, F, P1, Args...> && 
-    (!std::is_same_v<std::decay_t<F>, Function<P1, Args..., R>>) &&
-    (!std::is_same_v<std::decay_t<F>, function_bridge<R, std::tuple<P1, Args...>>>))
+    requires std::is_invocable_r_v<R, F, P1, Args...> && (!is_function<std::decay_t<F>>::value) 
     function_bridge(F&& func) :
         impl(std::make_shared<UserFunction<std::decay_t<F>, R, P1, Args...>>(std::forward<F>(func))) {}
     
@@ -135,18 +151,26 @@ public:
         return impl->generate(gen, arg1, args...); 
     }
     
-    Function<Args..., R> operator()(const P1& arg1) const {
-        return Function<Args..., R>(std::make_shared<Curried<R, P1, Args...>>(Function<P1, Args..., R>(this->impl), arg1));
+    Function<Args..., R> operator()(const P1& arg1) const requires ConcreteType<P1> {
+        return Function<Args..., R>(std::make_shared<Curried<P1>>(this->impl, sizeof...(Args), arg1));
     }
 
-    R operator()(const P1& arg1, const Args&... args) const { 
+    template<typename T>
+    auto operator()(const T& arg1) const requires (ConcreteType<T> && GenericType<P1>) {
+        return typename replacement<P1, T, Function<Args..., R>>::type(
+            std::make_shared<Curried<P1>>(this->impl, sizeof...(Args), arg1)
+        );
+    }
+
+    template<typename Arg1, typename... Args2>
+    R operator()(const Arg1& arg1, const Args2&... args) const requires (ConcreteType<Arg1> && (ConcreteType<Args2> && ...))  { 
         return (*this)(arg1)(args...);
     }
 };
 
 // Specialization for arbitrary parameters functions with two parameters
 template<typename P1, typename... Rest>
-requires (ConcreteType<P1> && (ConcreteType<Rest> && ...))
+requires (FunjitType<P1> && (FunjitType<Rest> && ...))
 class Function<P1, Rest...> : 
     public function_bridge<typename Function<Rest...>::return_type, 
     decltype(std::tuple_cat(

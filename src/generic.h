@@ -9,25 +9,35 @@ namespace funjit {
  * the concept that checks is easier to implement.
  */
 class Generic : public Generable {
-    const Generable& impl;
+    std::shared_ptr<FunctionImpl> impl;
 public:
-    Generic(const Generable& impl) : impl(impl) {}
+    template<typename T>
+    Generic(const Type<T>& t) : impl(t.impl) {}
     std::string generate(Generator& gen) const override {
-        return impl.generate(gen);
+        return impl->generate(gen);
     }
 };
 
+#define GENERIC_TYPE(name) \
+    class name : public Generic { \
+    public: \
+        template<typename T> \
+        name(const Type<T>& t) : Generic(t) {} \
+        static std::string generic_name() { return #name; } \
+    };
+    
+
 namespace generic {
-    class a : public Generic {};
-    class b : public Generic {};
-    class c : public Generic {};
-    class d : public Generic {};
-    class e : public Generic {};
-    class f : public Generic {};
-    class g : public Generic {};
-    class h : public Generic {};
-    class i : public Generic {};
-    class j : public Generic {};
+    GENERIC_TYPE(a)
+    GENERIC_TYPE(b)
+    GENERIC_TYPE(c)
+    GENERIC_TYPE(d)
+    GENERIC_TYPE(e)
+    GENERIC_TYPE(f)
+    GENERIC_TYPE(g)
+    GENERIC_TYPE(h)
+    GENERIC_TYPE(i)
+    GENERIC_TYPE(j)
 }
 
 /**
@@ -36,6 +46,7 @@ namespace generic {
  */
 template<typename T>
 concept GenericType = std::derived_from<T, Generic>;
+
 
 
 } // namespace funjit

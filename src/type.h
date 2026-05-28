@@ -28,6 +28,7 @@ struct native {
 template<typename Self>
 class Type : public Generable {
     std::shared_ptr<FunctionImpl> impl;
+    friend class Generic;
 public:
     Type(std::shared_ptr<FunctionImpl> impl) : impl(impl) {}
     std::string generate(Generator& gen) const override {
