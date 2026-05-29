@@ -32,6 +32,13 @@ inline Bool operator||(const Bool& a, const Bool& b) {
     return _or_(a, b);  
 }
 
+// Logical NOT
+Function<Bool, Bool> _not_(std::make_shared<PrimitiveFunction>("!"));
+
+inline Bool operator!(const Bool& a) {
+    return _not_(a);
+}
+
 /**
  * @brief Specialization of the native type traits for our Bool type.
  */

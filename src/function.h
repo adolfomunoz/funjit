@@ -120,9 +120,9 @@ struct replacement<Function<Arg1, Args1...>, Function<Arg2, Args2...>, T> {
 };
 
 // Base case: both Function argument lists exhausted — nothing left to replace
-template<typename Arg1, typename Arg2, typename T>
-struct replacement<Function<Arg1>, Function<Arg2>, T> {
-    using type = typename replacement<Arg1, Arg2, T>::type;
+template<typename Arg1, typename R1, typename Arg2, typename R2, typename T>
+struct replacement<Function<Arg1, R1>, Function<Arg2, R2>, T> {
+    using type = typename replacement<R1, R2, typename replacement<Arg1, Arg2, T>::type>::type;
 };
 
 template<typename R, typename T>
@@ -221,7 +221,7 @@ public:
     template<typename T>
     auto operator()(const T& arg1) const requires (GenericType<P1>) {
         return typename replacement<P1, T, Function<Args..., R>>::type(
-            std::make_shared<Curried<P1>>(this->impl, sizeof...(Args), arg1)
+            std::make_shared<Curried<T>>(this->impl, sizeof...(Args), arg1)
         );
     }
 

@@ -50,6 +50,9 @@ inline Float operator/(const Float& a, const Float& b) {
     return _div_(a, b);
 }
 
+// Unary Math Negation
+Function<Float, Float> negate(std::make_shared<PrimitiveFunction>("-"));
+
 Function<Float,Float,Bool> _eq_(
     std::make_shared<BinaryOp>("=="));
 
