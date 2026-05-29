@@ -13,6 +13,9 @@ class Generic : public Generable {
 public:
     template<typename T>
     Generic(const Type<T>& t) : impl(t.impl) {}
+    Generic(std::shared_ptr<FunctionImpl> impl) : impl(impl) {} 
+    std::shared_ptr<FunctionImpl> get_impl() const { return impl; } 
+
     std::string generate(Generator& gen) const override {
         return impl->generate(gen);
     }
@@ -21,8 +24,7 @@ public:
 #define GENERIC_TYPE(name) \
     class name : public Generic { \
     public: \
-        template<typename T> \
-        name(const Type<T>& t) : Generic(t) {} \
+        using funjit::Generic::Generic; \
         static std::string generic_name() { return #name; } \
     };
     
@@ -40,12 +42,6 @@ namespace generic {
     GENERIC_TYPE(j)
 }
 
-/**
- * @brief Concept that verifies a class cleanly and publicly inherits 
- * from the Generic base class so it represents a generic funjit type.
- */
-template<typename T>
-concept GenericType = std::derived_from<T, Generic>;
 
 
 

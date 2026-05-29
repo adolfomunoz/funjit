@@ -31,6 +31,8 @@ class Type : public Generable {
     friend class Generic;
 public:
     Type(std::shared_ptr<FunctionImpl> impl) : impl(impl) {}
+    std::shared_ptr<FunctionImpl> get_impl() const { return impl; }
+
     std::string generate(Generator& gen) const override {
         if ((!impl->is_simple()) && (impl.use_count() > 1)) {
             gen.assignment(native<Self>::type_name(), "v_" + std::to_string(impl->id()), impl->generate(gen));
@@ -62,12 +64,6 @@ public:
     bool is_simple() const override { return true; }
 };
 
-/**
- * @brief Concept that verifies a class cleanly and publicly inherits 
- * from the Type<Self> CRTP base class so it is a concrete funjit type.
- */
-template<typename T>
-concept ConcreteType = std::derived_from<T, Type<T>>;
 
 
 /**

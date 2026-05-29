@@ -3,7 +3,9 @@
 #include <functional>
 #include <tuple>
 #include <type_traits>
+#include <concepts>
 #include "function-impl.h"
+#include "type.h"
 #include "generic.h"
 
 namespace funjit {
@@ -30,6 +32,37 @@ public:
 };
 
 template<typename T>
+struct isConcreteFunction : public std::false_type {};
+
+/**
+ * @brief Concept that verifies a class cleanly and publicly inherits 
+ * from the Type<Self> CRTP base class so it is a concrete funjit type.
+ * It also checks for concrete functions.
+ */
+template<typename T>
+concept ConcreteType = std::derived_from<T, Type<T>> || isConcreteFunction<T>::value;
+
+template<typename... Args>
+struct isConcreteFunction<Function<Args...>>
+    : std::bool_constant<(ConcreteType<Args> && ...)> {};
+
+template<typename T>
+struct isGenericFunction : public std::false_type {};
+
+
+/**
+ * @brief Concept that verifies a class cleanly and publicly inherits 
+ * from the Generic base class so it represents a generic funjit type. Also checks
+ * for generic functions.
+ */
+template<typename T>
+concept GenericType = std::derived_from<T, Generic> || isGenericFunction<T>::value;
+
+template<typename... Args>
+struct isGenericFunction<Function<Args...>>
+    : std::bool_constant<(GenericType<Args> || ...)> {};
+
+template<typename T>
 concept FunjitType = ConcreteType<T> || GenericType<T>;
 
 template<typename P1>
@@ -51,30 +84,45 @@ public:
     }
 };
 
-/**
- * @brief For generic replacement: replaces every instance of type G with type C
- * within type T.
- * 
- * @tparam G 
- * @tparam C 
- * @tparam T 
- */
-template<typename G, typename C, typename T>
-requires (GenericType<G> && ConcreteType<C>)
+
+template<typename From, typename To, typename T>
+requires (GenericType<From>)
 struct replacement {
     using type = T; // Default to T, should be specialized for actual replacements
 };
 
-template<typename G, typename C>
-requires (GenericType<G> && ConcreteType<C>)
-struct replacement<G, C, G> {
-    using type = C; // Replace G with C
+//I have realized that I need to transform generics into generics as well so I remove the r
+// requirement of ConcreteType<To> in the next specializations
+template<typename From, typename To>
+requires (GenericType<From> && (!isGenericFunction<From>::value))
+struct replacement<From, To, From> {
+    using type = To; // Replace From with To
 };
 
-template<typename G, typename C, typename... Args>
-requires (GenericType<G> && ConcreteType<C>)
-struct replacement<G, C, Function<Args...>> {
-    using type = Function<typename replacement<G, C, Args>::type...>;
+template<typename From, typename To, typename... Args>
+requires (GenericType<From> && (!isGenericFunction<From>::value))
+struct replacement<From, To, Function<Args...>> {
+    using type = Function<typename replacement<From, To, Args>::type...>;
+};
+
+template<typename Arg1, typename Arg2, typename T, typename... Args1, typename... Args2>
+requires (GenericType<Arg1>)
+struct replacement<Function<Arg1, Args1...>, Function<Arg2, Args2...>, T> {
+    using type = 
+        replacement<Arg1, Arg2, typename replacement<Function<Args1...>, Function<Args2...>, T>::type>::type;
+};
+
+template<typename Arg1, typename Arg2, typename T, typename... Args1, typename... Args2>
+requires (ConcreteType<Arg1>)
+struct replacement<Function<Arg1, Args1...>, Function<Arg2, Args2...>, T> {
+    using type = 
+        typename replacement<Function<Args1...>, Function<Args2...>, T>::type;
+};
+
+// Base case: both Function argument lists exhausted — nothing left to replace
+template<typename Arg1, typename Arg2, typename T>
+struct replacement<Function<Arg1>, Function<Arg2>, T> {
+    using type = typename replacement<Arg1, Arg2, T>::type;
 };
 
 template<typename R, typename T>
@@ -87,7 +135,7 @@ template<typename R, typename T> struct is_function<function_bridge<R, T>> : std
 // Specialization for functions with one parameter
 template<typename P, typename R>
 requires (FunjitType<P> && FunjitType<R>)
-class Function<P, R> {
+class Function<P, R> : public Generable {
     std::shared_ptr<FunctionImpl> impl;
 public:
     using return_type = R;
@@ -96,7 +144,10 @@ public:
     std::shared_ptr<FunctionImpl> get_impl() const { return impl; }
 
     template<typename F>
-    requires std::is_invocable_r_v<R, F, P> && (!is_function<std::decay_t<F>>::value)
+    requires 
+//        ((ConcreteType<Function> && std::is_invocable_r_v<R, F, P>) || 
+//        GenericType<Function>)    && (!is_function<std::decay_t<F>>::value)
+        std::is_invocable_r_v<R, F, P> && (!is_function<std::decay_t<F>>::value)
     Function(F&& func) :
         impl(std::make_shared<UserFunction<std::decay_t<F>, R, P>>(std::forward<F>(func))) {}
 
@@ -106,6 +157,10 @@ public:
     Function(const Function<P,R>& that) : 
         impl(that.impl) {}
 
+    std::string generate(Generator& gen) const override {
+        throw std::logic_error("Cannot generate a bare function value without arguments");
+    }
+
     std::string generate(Generator& gen, const P& arg) const { return impl->generate(gen, arg); }
     
     R operator()(const P& arg) const requires (ConcreteType<P>){ 
@@ -113,7 +168,7 @@ public:
     }
 
     template<typename T>
-    typename replacement<P, T, R>::type operator()(const T& arg) const requires (GenericType<P> && ConcreteType<T>){
+    typename replacement<P, T, R>::type operator()(const T& arg) const requires (GenericType<P>){
         return typename replacement<P, T, R>::type(
             std::make_shared< Curried<T> >(impl, 0, arg)
         );
@@ -130,14 +185,18 @@ public:
 
 
 template<typename R, typename P1, typename... Args>
-struct function_bridge<R, std::tuple<P1, Args...>> {
+struct function_bridge<R, std::tuple<P1, Args...>> : public Generable {
 protected:
     std::shared_ptr<FunctionImpl> impl;
 public:
     std::shared_ptr<FunctionImpl> get_impl() const { return impl; }
 
     template<typename F>
-    requires std::is_invocable_r_v<R, F, P1, Args...> && (!is_function<std::decay_t<F>>::value) 
+    requires 
+//        ((ConcreteType<Function> && std::is_invocable_r_v<R, F, P1, Args...>)
+//        || GenericType<Function>) && (!is_function<std::decay_t<F>>::value)
+        std::is_invocable_r_v<R, F, P1, Args...> && (!is_function<std::decay_t<F>>::value)
+
     function_bridge(F&& func) :
         impl(std::make_shared<UserFunction<std::decay_t<F>, R, P1, Args...>>(std::forward<F>(func))) {}
     
@@ -146,6 +205,10 @@ public:
 
     function_bridge(const function_bridge<R, std::tuple<P1, Args...>>& that) : 
         impl(that.impl) {}
+
+    std::string generate(Generator& gen) const override {
+        throw std::logic_error("Cannot generate a bare function value without arguments");
+    }
 
     std::string generate(Generator& gen, const P1& arg1, const Args&... args) const { 
         return impl->generate(gen, arg1, args...); 
@@ -156,14 +219,14 @@ public:
     }
 
     template<typename T>
-    auto operator()(const T& arg1) const requires (ConcreteType<T> && GenericType<P1>) {
+    auto operator()(const T& arg1) const requires (GenericType<P1>) {
         return typename replacement<P1, T, Function<Args..., R>>::type(
             std::make_shared<Curried<P1>>(this->impl, sizeof...(Args), arg1)
         );
     }
 
     template<typename Arg1, typename... Args2>
-    R operator()(const Arg1& arg1, const Args2&... args) const requires (ConcreteType<Arg1> && (ConcreteType<Args2> && ...))  { 
+    R operator()(const Arg1& arg1, const Args2&... args) const requires (FunjitType<Arg1> && (FunjitType<Args2> && ...))  { 
         return (*this)(arg1)(args...);
     }
 };
@@ -178,11 +241,11 @@ class Function<P1, Rest...> :
         std::declval<typename Function<Rest...>::arguments_tuple>()))> {
 public:
     using return_type = typename Function<Rest...>::return_type;
-    using args_tuple = decltype(std::tuple_cat(
+    using arguments_tuple = decltype(std::tuple_cat(
         std::declval<std::tuple<P1>>(), 
         std::declval<typename Function<Rest...>::arguments_tuple>()));
 
-    using function_bridge<return_type, args_tuple>::function_bridge;
+    using function_bridge<return_type, arguments_tuple>::function_bridge;
 };
 
 } // namespace funjit

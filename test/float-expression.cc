@@ -13,6 +13,8 @@ int main() {
         };
     
     std::cout<< "hypot2 type: " << funjit::type_of(hypot2).name() << std::endl;
+    auto h2 = funjit::flip(hypot2);
+    std::cout<< "flip(hypot2) type: " << funjit::type_of(h2).name() << std::endl;
     funjit::Float c = funjit::id(sqr(a+3.0f) + (hypot2(1.0)*sqr)(b));
 
     std::cout<< "id type:" << funjit::type_of(funjit::id).name() << std::endl;
