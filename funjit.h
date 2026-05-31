@@ -2,6 +2,7 @@
 #include "src/bool.h"
 #include "src/function.h"
 #include "src/generic-functions.h"
+#include "src/ifthenelse.h"
 #include "src/generator-cpp.h"
 #include "src/jit.h"
 #include "src/typeinfo.h"

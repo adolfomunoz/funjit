@@ -31,11 +31,11 @@ class Type : public Generable {
     friend class Generic;
 public:
     Type(std::shared_ptr<FunctionImpl> impl) : impl(impl) {}
-    std::shared_ptr<FunctionImpl> get_impl() const { return impl; }
-
+    std::shared_ptr<FunctionImpl> get_impl() const override { return impl; }
+    std::string type() const override { return native<Self>::type_name(); }
     std::string generate(Generator& gen) const override {
         if ((!impl->is_simple()) && (impl.use_count() > 1)) {
-            gen.assignment(native<Self>::type_name(), "v_" + std::to_string(impl->id()), impl->generate(gen));
+            gen.assignment(type(), "v_" + std::to_string(impl->id()), impl->generate(gen));
             return "v_" + std::to_string(impl->id());
         } else {
             return impl->generate(gen);

@@ -26,6 +26,9 @@ public:
 
 inline std::atomic<unsigned long> UniqueId::currentId = {0};
 
+
+class FunctionImpl;
+
 /**
  * @brief This represents anything that can be directly generated into expressions
  * and code.
@@ -35,6 +38,8 @@ class Generable {
 public:
     virtual ~Generable() = default;
     virtual std::string generate(Generator& gen) const = 0;
+    virtual std::string type() const { return "unknown"; }
+    virtual std::shared_ptr<FunctionImpl> get_impl() const = 0;
 };
 
 /**

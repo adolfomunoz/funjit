@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <filesystem>
 #include <string>
+#include <list>
 
 // Platform-specific headers for dynamic loading
 #ifdef _WIN32
@@ -20,6 +21,9 @@
 namespace funjit {
 class GeneratorCpp : public Generator {
     std::string assignments;
+    std::string header;
+    std::list<std::unique_ptr<GeneratorCpp>> blocks; // For future block handling
+    std::list<GeneratorCpp> nestedBlocks; // For future block handling
     std::set<std::string> declaredVariables;
     bool first_jit_call = true;
     #ifdef _WIN32  
@@ -30,8 +34,11 @@ class GeneratorCpp : public Generator {
 public:
     void reset() override {
         assignments.clear();
+        blocks.clear();
         declaredVariables.clear();
     }
+
+    GeneratorCpp(const std::string& header = "funjit()") : header(header) {}
     
     // Destructor to ensure any loaded library is freed
     ~GeneratorCpp() {
@@ -51,14 +58,40 @@ public:
     }       
 
     virtual void assignment(const std::string& type, const std::string& var_name, 
-        const std::string& expression) override {
-        if (declaredVariables.find(var_name) == declaredVariables.end()) {
-            assignments += "    " + type + " " + var_name + " = " + expression + ";\n";
-            declaredVariables.insert(var_name);
+        const std::string& expression = "") override {
+        if (!type.empty()) {
+            if (declaredVariables.find(var_name) == declaredVariables.end()) {
+                if (expression.empty()) {
+                    assignments += "    " + type + " " + var_name + ";\n";
+                } else {
+                    assignments += "    " + type + " " + var_name + " = " + expression + ";\n";
+                }
+                declaredVariables.insert(var_name);
+            }
+        } else { // If type is empty we assume a prior declaration.
+            if (!expression.empty()) {
+                assignments += "    " + var_name + " = " + expression + ";\n";
+            }
         }
     }
-    virtual std::string code(const std::string& type, const std::string& fun_name, const std::string& expression) const override {
-        return type +" " + fun_name + "() {\n" + assignments + "    return " + expression + ";\n}";
+
+    virtual std::string code(const std::string& expression = "", const std::string& type = "") const override {
+        std::stringstream sstr;
+        sstr<<type<<" "<<header<<" {\n"<<assignments;
+        for (const auto& block : blocks) {
+            sstr << block->code();
+        }
+        if (!expression.empty()) {
+            sstr<<"    return "<<expression<<";\n}";
+        } else {
+            sstr<<"}\n";
+        }
+        return sstr.str();
+    }
+
+    virtual Generator& block(const std::string& header) override {
+        blocks.push_back(std::make_unique<GeneratorCpp>(header));
+        return *blocks.back();
     }
 
     /**

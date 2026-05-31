@@ -168,7 +168,7 @@ public:
     }
 
     template<typename T>
-    typename replacement<P, T, R>::type operator()(const T& arg) const requires (GenericType<P>){
+    typename replacement<P, T, R>::type operator()(const T& arg) const requires (GenericType<P>) {
         return typename replacement<P, T, R>::type(
             std::make_shared< Curried<T> >(impl, 0, arg)
         );
@@ -226,7 +226,7 @@ public:
     }
 
     template<typename Arg1, typename... Args2>
-    R operator()(const Arg1& arg1, const Args2&... args) const requires (FunjitType<Arg1> && (FunjitType<Args2> && ...))  { 
+    auto operator()(const Arg1& arg1, const Args2&... args) const requires (FunjitType<Arg1> && (FunjitType<Args2> && ...))  { 
         return (*this)(arg1)(args...);
     }
 };

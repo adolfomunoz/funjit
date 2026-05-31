@@ -14,7 +14,7 @@ public:
     template<typename T>
     Generic(const Type<T>& t) : impl(t.impl) {}
     Generic(std::shared_ptr<FunctionImpl> impl) : impl(impl) {} 
-    std::shared_ptr<FunctionImpl> get_impl() const { return impl; } 
+    std::shared_ptr<FunctionImpl> get_impl() const override { return impl; } 
 
     std::string generate(Generator& gen) const override {
         return impl->generate(gen);
