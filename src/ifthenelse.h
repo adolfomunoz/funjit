@@ -1,11 +1,11 @@
 #pragma once
 
 #include "bool.h"
+#include "generic.h"
 
 namespace funjit {
 
 class IfThenElse : public FunctionImpl {
-    std::string op;
 public:
     IfThenElse() = default;
     virtual ~IfThenElse() = default;

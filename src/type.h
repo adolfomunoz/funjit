@@ -65,20 +65,27 @@ public:
 };
 
 
+class Symbol : public Generable {
+    class Impl : public FunctionImpl {
+        std::string name;
+    public:        Impl(const std::string& name) : name(name) {}
+        virtual ~Impl() = default;
+        virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args = {}) const override {
+            return name;
+        }
+        bool is_simple() const override { return true; }
+    };
 
-/**
-template<typename T>
-class Symbol : public FunctionImpl<T> {
-    std::string name;
+    std::shared_ptr<Impl> impl;
+    
 public:
-    Symbol(const std::string& name) : name(name) {}
+    Symbol(const std::string& name) : impl(std::make_shared<Impl>(name)) {}
     virtual ~Symbol() = default;
-    virtual std::string generate(Generator& gen) const {
-        return name;
+    virtual std::string generate(Generator& gen) const override {
+        return impl->generate(gen);
     }
-    bool is_simple() const override { return true; }
+    std::shared_ptr<FunctionImpl> get_impl() const override { return impl; }
 };
-**/
 
 
 } // namespace funjit

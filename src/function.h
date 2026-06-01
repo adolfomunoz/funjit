@@ -86,9 +86,8 @@ public:
 
 
 template<typename From, typename To, typename T>
-requires (GenericType<From>)
 struct replacement {
-    using type = T; // Default to T, should be specialized for actual replacements
+    using type = T; // Default: From is concrete or lists exhausted — nothing to replace
 };
 
 //I have realized that I need to transform generics into generics as well so I remove the r
@@ -196,7 +195,6 @@ public:
 //        ((ConcreteType<Function> && std::is_invocable_r_v<R, F, P1, Args...>)
 //        || GenericType<Function>) && (!is_function<std::decay_t<F>>::value)
         std::is_invocable_r_v<R, F, P1, Args...> && (!is_function<std::decay_t<F>>::value)
-
     function_bridge(F&& func) :
         impl(std::make_shared<UserFunction<std::decay_t<F>, R, P1, Args...>>(std::forward<F>(func))) {}
     
