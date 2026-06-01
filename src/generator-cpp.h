@@ -20,8 +20,10 @@
 
 namespace funjit {
 class GeneratorCpp : public Generator {
-    std::string assignments;
     std::string header;
+    GeneratorCpp* parent = nullptr; // For future block handling
+
+    std::string assignments;
     std::list<std::unique_ptr<GeneratorCpp>> blocks; // For future block handling
     std::list<GeneratorCpp> nestedBlocks; // For future block handling
     std::set<std::string> declaredVariables;
@@ -38,7 +40,9 @@ public:
         declaredVariables.clear();
     }
 
-    GeneratorCpp(const std::string& header = "funjit()") : header(header) {}
+    GeneratorCpp(const std::string& header = "funjit()",
+        GeneratorCpp* parent = nullptr
+    ) : header(header), parent(parent) {}
     
     // Destructor to ensure any loaded library is freed
     ~GeneratorCpp() {
@@ -55,12 +59,21 @@ public:
             std::filesystem::remove("funjit_output.so");
             #endif
         }   
-    }       
+    }
+private:
+    bool is_declared(const std::string& var_name) const {
+        bool declared = declaredVariables.find(var_name) != declaredVariables.end();
+        if (!declared && parent) {
+            return parent->is_declared(var_name);
+        }
+        return declared;
+    }
 
+public:
     virtual void assignment(const std::string& type, const std::string& var_name, 
         const std::string& expression = "") override {
         if (!type.empty()) {
-            if (declaredVariables.find(var_name) == declaredVariables.end()) {
+            if (!is_declared(var_name)) {
                 if (expression.empty()) {
                     assignments += "    " + type + " " + var_name + ";\n";
                 } else {
@@ -90,7 +103,7 @@ public:
     }
 
     virtual Generator& block(const std::string& header) override {
-        blocks.push_back(std::make_unique<GeneratorCpp>(header));
+        blocks.push_back(std::make_unique<GeneratorCpp>(header, this));
         return *blocks.back();
     }
 
