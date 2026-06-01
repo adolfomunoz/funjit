@@ -11,3 +11,4 @@ include(Compiler)
 # TEST
 ###########################################################################################
 add_executable(float-expression test/float-expression.cc)
+add_executable(square-root test/square-root.cc)

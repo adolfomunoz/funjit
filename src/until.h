@@ -15,10 +15,13 @@ public:
             throw std::invalid_argument("Until requires exactly three arguments");
         }
         std::string result_var = "v_" + std::to_string(this->id());
+        std::string condition_var = "c_" + std::to_string(this->id());
         Symbol symbol(result_var);
         gen.assignment(args[2]->type(), result_var, args[2]->generate(gen));
-        auto& loop_block = gen.block("while (" + args[0]->get_impl()->generate(gen, { &symbol }) + ")");
-        gen.assignment("", result_var, args[1]->get_impl()->generate(loop_block, { &symbol }));
+        gen.assignment("bool", condition_var, args[0]->get_impl()->generate(gen, { &symbol }));
+        auto& loop_block = gen.block("while (" + condition_var + ")");
+        loop_block.assignment("", result_var, args[1]->get_impl()->generate(loop_block, { &symbol }));
+        loop_block.assignment("", condition_var, args[0]->get_impl()->generate(loop_block, { &symbol }));
         return result_var;
     }
 };
