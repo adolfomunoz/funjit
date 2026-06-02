@@ -6,7 +6,6 @@
 namespace funjit {
 
 class Until : public FunctionImpl {
-    std::string op;
 public:
     Until() = default;
     virtual ~Until() = default;
