@@ -9,22 +9,11 @@ class IfThenElse : public Op {
 public:
     IfThenElse() = default;
     virtual ~IfThenElse() = default;
-    virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args) const override {
+    std::string accept(Generator& gen, const std::vector<const Generable*>& args) const override {
         if (args.size() != 3) {
             throw std::invalid_argument("IfThenElse requires exactly three arguments");
         }
-        if (args[1]->get_op()->is_simple() && args[2]->get_op()->is_simple()) {
-            // If the condition is simple, we can generate a straightforward ternary expression
-            return "(" + args[0]->generate(gen) + " ? " + args[1]->generate(gen) + " : " + args[2]->generate(gen) + ")";
-        } else { //If either branch is complex, we use an if with temporal variables to ensure the condition is only evaluated once and the branches are only evaluated when needed.
-            std::string result_var = "v_" + std::to_string(this->id());
-            gen.assignment(args[1]->type(), result_var);
-            auto& true_block = gen.block("if (" + args[0]->generate(gen) + ")");
-            true_block.assignment("",result_var, args[1]->generate(true_block));
-            auto& false_block = gen.block("else");
-            false_block.assignment("",result_var, args[2]->generate(false_block));
-            return result_var;
-        }
+        return gen.visit(*this, args);
     }
 };
 

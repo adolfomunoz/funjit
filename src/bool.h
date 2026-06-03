@@ -15,7 +15,7 @@ public:
     using Type<Bool>::Type; // Inherit the constructor from Type
 
     Bool(bool value) : 
-        Type<Bool>(std::make_shared<Constant<bool>>(value)) {}
+        Type<Bool>(std::make_shared<Constant>(value?std::string("true"):std::string("false"))) {}
 };
 
 Function<Bool,Bool,Bool> _and_(

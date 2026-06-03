@@ -9,19 +9,11 @@ class Until : public Op {
 public:
     Until() = default;
     virtual ~Until() = default;
-    virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args) const override {
+    std::string accept(Generator& gen, const std::vector<const Generable*>& args) const override {
         if (args.size() != 3) {
             throw std::invalid_argument("Until requires exactly three arguments");
         }
-        std::string result_var = "v_" + std::to_string(this->id());
-        std::string condition_var = "c_" + std::to_string(this->id());
-        Symbol symbol(result_var);
-        gen.assignment(args[2]->type(), result_var, args[2]->generate(gen));
-        gen.assignment("bool", condition_var, args[0]->get_op()->generate(gen, { &symbol }));
-        auto& loop_block = gen.block("while (" + condition_var + ")");
-        loop_block.assignment("", result_var, args[1]->get_op()->generate(loop_block, { &symbol }));
-        loop_block.assignment("", condition_var, args[0]->get_op()->generate(loop_block, { &symbol }));
-        return result_var;
+        return gen.visit(*this, args);
     }
 };
 

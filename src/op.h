@@ -40,7 +40,7 @@ public:
     unsigned long id() const { return id_; }
     virtual ~Op() = default;
     
-    virtual std::string generate(Generator& gen, 
+    virtual std::string accept(Generator& gen, 
         const std::vector<const Generable*>& args = {}) const = 0;
  
     // This is used for the case where whatever value, it 
@@ -57,11 +57,12 @@ class BinaryOp : public Op {
 public:
     BinaryOp(const std::string& operation) : op(operation) {}
     virtual ~BinaryOp() = default;
-    virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args) const override {
+    const std::string& operation() const { return op; }
+    virtual std::string accept(Generator& gen, const std::vector<const Generable*>& args) const override {
         if (args.size() != 2) {
             throw std::invalid_argument("BinaryOp requires exactly two arguments");
         }
-        return "(" + args[0]->generate(gen) + " " + op + " " + args[1]->generate(gen) + ")";
+        return gen.visit(*this, args);
     }
 };
 
@@ -70,64 +71,27 @@ class PrimitiveFunction : public Op {
 public:
     PrimitiveFunction(const std::string& functionName) : name(functionName) {}
     virtual ~PrimitiveFunction() = default;
-    virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args) const override {
-        std::string result = name + "(";
-        for (const auto& arg : args) {
-            result += arg->generate(gen) + ", ";
-        }
+        const std::string& function_name() const { return name; }
+    virtual std::string accept(Generator& gen, const std::vector<const Generable*>& args) const override {
+        return gen.visit(*this, args);
+    }
+};
+
+class Constant : public Op {
+    std::string value_; // Also works with symbols
+public:
+    Constant(const std::string& val) : value_(val) {}
+    virtual ~Constant() = default;
+    const std::string& value() const { return value_; }
+    std::string accept(Generator& gen, const std::vector<const Generable*>& args = {}) const override{
         if (!args.empty()) {
-            result.pop_back(); // Remove the last space
-            result.pop_back(); // Remove the last comma
+            throw std::invalid_argument("Constant does not accept any arguments");
         }
-        result += ")";
-        return result;
+        return gen.visit(*this, args);
     }
+    bool is_simple() const override { return true; }
 };
 
-template<typename F, typename R, typename... Args>
-class UserFunction : public Op {
-    F func;
-public:
-// Helper function that uses a parameter pack expansion (Is...) to unpack the vector
-    template<size_t... Is>
-    std::string generate_with_tuple(Generator& gen, const std::vector<const Generable*>& args, std::index_sequence<Is...>) const {
-        using ArgTuple = std::tuple<Args...>;
-        
-        // 1. Convert each raw Generable* back into its respective frontend type
-        // 2. Pass them all as distinct arguments into the lambda
-        return func(
-            *static_cast<const typename std::tuple_element<Is, ArgTuple>::type*>(args[Is])...
-        ).generate(gen);
-    }
 
-public:
-    UserFunction(const F& func) : func(func) {}
-    UserFunction(F&& func) : func(std::move(func)) {}
-    virtual ~UserFunction() = default;
-
-    virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args) const override {
-        // Create an index sequence matching the number of arguments (e.g., 0, 1, 2...)
-        return generate_with_tuple(gen, args, std::make_index_sequence<sizeof...(Args)>{});
-    }
-};
-
-template<typename P1>
-class Curried : public Op {
-    std::shared_ptr<Op> func;
-    unsigned int num_args;
-    P1 arg1;
-public:
-    Curried(std::shared_ptr<Op> func, unsigned int num_args, const P1& arg1) : 
-            func(func), num_args(num_args), arg1(arg1) {}
-
-    virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args) const override {
-        if (args.size() != num_args) {
-            throw std::invalid_argument("Expected " + std::to_string(num_args) + " arguments, but got " + std::to_string(args.size()));
-        }
-        std::vector<const Generable*> new_args = {&arg1};
-        new_args.insert(new_args.end(), args.begin(), args.end());
-        return func->generate(gen, new_args);
-    }
-};
 
 } // namespace funjit

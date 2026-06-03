@@ -18,9 +18,9 @@ int main() {
     };
 
     funjit::GeneratorCpp gen;
-    std::string generated_code = funjit::code(gen, sqrt_approx(36.0f));
+    std::string generated_code = gen.code(sqrt_approx(256.0f));
     std::cout << "Generated C++ code:\n" << generated_code << std::endl << std::endl;    
-    auto result = funjit::jit(gen, sqrt_approx(36.0f));
+    auto result = funjit::jit(gen, sqrt_approx(256.0f));
     std::cout << result << std::endl; 
     return 0;
 }

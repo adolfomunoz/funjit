@@ -1,19 +1,29 @@
 #pragma once
 
 #include <string>
-#include "type.h"
+#include <vector>
 
 namespace funjit {
+
+class Generable;
+class BinaryOp;
+class PrimitiveFunction;
+class IfThenElse;
+class Until;
+class Constant;
+
 class Generator {
 public:
     virtual ~Generator() = default;
 
-    virtual void assignment(const std::string& type, const std::string& var_name, const std::string& expression = "") = 0;
-    virtual Generator& block(const std::string& header) { return *this; } // Default no-op block handling
-    virtual std::string code(const std::string& expression = "", const std::string& type = "") const = 0;
+    virtual std::string visit(const BinaryOp& op, const std::vector<const Generable*>& args) = 0;
+    virtual std::string visit(const PrimitiveFunction& op, const std::vector<const Generable*>& args) = 0;
+    virtual std::string visit(const IfThenElse& op, const std::vector<const Generable*>& args) = 0;
+    virtual std::string visit(const Until& op, const std::vector<const Generable*>& args) = 0;
+    virtual std::string visit(const Constant& op, const std::vector<const Generable*>& args) = 0;
+    virtual std::string code(const Generable& gen) = 0;
     virtual void* raw_function_pointer(const std::string& fun_name, const std::string code) const = 0;
     virtual void reset() {}
 };
-
 
 } // namespace funjit

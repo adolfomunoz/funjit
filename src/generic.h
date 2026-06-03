@@ -9,15 +9,16 @@ namespace funjit {
  * the concept that checks is easier to implement.
  */
 class Generic : public Generable {
+    std::string type_name;
     std::shared_ptr<Op> op;
 public:
     template<typename T>
-    Generic(const Type<T>& t) : op(t.op) {}
-    Generic(std::shared_ptr<Op> op) : op(op) {} 
+    Generic(const Type<T>& t) : type_name(t.type()), op(t.get_op()) {}
+    Generic(std::shared_ptr<Op> op) : type_name("generic"), op(op) {} 
     std::shared_ptr<Op> get_op() const override { return op; } 
-
+    std::string type() const override { return type_name; }
     std::string generate(Generator& gen) const override {
-        return op->generate(gen);
+        return op->accept(gen, {});
     }
 };
 

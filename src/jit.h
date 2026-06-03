@@ -5,27 +5,10 @@
 #include "bool.h"
 
 namespace funjit {
-    /**
-     * @brief This function is not meant to be called directly by users
-     * but it is useful for testing and debugging. 
-     * 
-     * It takes a funjit type, generates the corresponding C++ code,
-     * 
-     * @tparam T 
-     * @param gen 
-     * @param value 
-     * @return std::string 
-     */
-    template<typename T>
-    std::string code(Generator& gen,const T& value) {
-        gen.reset();
-        return gen.code(value.generate(gen), native<T>::type_name());
-    }
-
     template<typename T>
     native<T>::type jit(Generator& gen, const T& value) {
         gen.reset();
-        std::string generated_code = code(gen, value);
+        std::string generated_code = gen.code(value);
         void* raw_func_ptr = gen.raw_function_pointer("funjit", generated_code);
         using JitFuncType = native<T>::type(*)();
         auto typed_func_ptr = reinterpret_cast<JitFuncType>(raw_func_ptr);

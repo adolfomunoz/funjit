@@ -34,55 +34,20 @@ public:
     std::shared_ptr<Op> get_op() const override { return op; }
     std::string type() const override { return native<Self>::type_name(); }
     std::string generate(Generator& gen) const override {
-        if ((!op->is_simple()) && (op.use_count() > 1)) {
-            gen.assignment(type(), "v_" + std::to_string(op->id()), op->generate(gen));
-            return "v_" + std::to_string(op->id());
-        } else {
-            return op->generate(gen);
-        } 
+        return op->accept(gen, {});
     }
 };
 
-template<typename Data>
-class Constant : public Op {
-    Data data;
-public:
-    Constant(const Data& data) : data(data) {}
-    Constant(Data&& data) : data(std::move(data)) {}
-    virtual ~Constant() = default;
-    virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args = {}) const override{
-        if constexpr (std::is_same_v<Data, bool>) {
-            return data ? "true" : "false";
-        } else if constexpr (std::is_floating_point_v<Data>) {
-            std::ostringstream ss;
-            ss << std::scientific << std::setprecision(16) << data;
-            return ss.str();
-        } else {
-            return std::to_string(data);
-        }
-    }
-    bool is_simple() const override { return true; }
-};
 
 
 class Symbol : public Generable {
-    class Impl : public Op {
-        std::string name;
-    public:        Impl(const std::string& name) : name(name) {}
-        virtual ~Impl() = default;
-        virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args = {}) const override {
-            return name;
-        }
-        bool is_simple() const override { return true; }
-    };
-
-    std::shared_ptr<Impl> op;
+    std::shared_ptr<Constant> op;
     
 public:
-    Symbol(const std::string& name) : op(std::make_shared<Impl>(name)) {}
+    Symbol(const std::string& name) : op(std::make_shared<Constant>(name)) {}
     virtual ~Symbol() = default;
     virtual std::string generate(Generator& gen) const override {
-        return op->generate(gen);
+        return gen.visit(*op,{});
     }
     std::shared_ptr<Op> get_op() const override { return op; }
 };

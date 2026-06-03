@@ -31,6 +31,52 @@ public:
 
 };
 
+template<typename F, typename R, typename... Args>
+class UserFunction : public Op {
+    F func;
+public:
+// Helper function that uses a parameter pack expansion (Is...) to unpack the vector
+    template<size_t... Is>
+    std::string generate_with_tuple(Generator& gen, const std::vector<const Generable*>& args, std::index_sequence<Is...>) const {
+        using ArgTuple = std::tuple<Args...>;
+        
+        // 1. Convert each raw Generable* back into its respective frontend type
+        // 2. Pass them all as distinct arguments into the lambda
+        return func(
+            *static_cast<const typename std::tuple_element<Is, ArgTuple>::type*>(args[Is])...
+        ).get_op()->accept(gen, {});
+    }
+
+public:
+    UserFunction(const F& func) : func(func) {}
+    UserFunction(F&& func) : func(std::move(func)) {}
+    virtual ~UserFunction() = default;
+
+    std::string accept(Generator& gen, const std::vector<const Generable*>& args) const override {
+        // Create an index sequence matching the number of arguments (e.g., 0, 1, 2...)
+        return generate_with_tuple(gen, args, std::make_index_sequence<sizeof...(Args)>{});
+    }
+};
+
+template<typename P1>
+class Curried : public Op {
+    std::shared_ptr<Op> func;
+    unsigned int num_args;
+    P1 arg1;
+public:
+    Curried(std::shared_ptr<Op> func, unsigned int num_args, const P1& arg1) : 
+            func(func), num_args(num_args), arg1(arg1) {}
+
+    std::string accept(Generator& gen, const std::vector<const Generable*>& args) const override {
+        if (args.size() != num_args) {
+            throw std::invalid_argument("Expected " + std::to_string(num_args) + " arguments, but got " + std::to_string(args.size()));
+        }
+        std::vector<const Generable*> new_args = {&arg1};
+        new_args.insert(new_args.end(), args.begin(), args.end());
+        return func->accept(gen, new_args);
+    }
+};
+
 template<typename T>
 struct isConcreteFunction : public std::false_type {};
 
@@ -141,7 +187,7 @@ public:
         throw std::logic_error("Cannot generate a bare function value without arguments");
     }
 
-    std::string generate(Generator& gen, const P& arg) const { return op->generate(gen, arg); }
+    std::string generate(Generator& gen, const P& arg) const { return op->accept(gen, {arg}); }
     
     R operator()(const P& arg) const requires (ConcreteType<P>){ 
         return R(std::make_shared<Curried<P>>(op, 0, arg));
@@ -190,7 +236,7 @@ public:
     }
 
     std::string generate(Generator& gen, const P1& arg1, const Args&... args) const { 
-        return op->generate(gen, arg1, args...); 
+        return op->accept(gen, {arg1, args...}); 
     }
     
     Function<Args..., R> operator()(const P1& arg1) const requires ConcreteType<P1> {

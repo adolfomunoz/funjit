@@ -17,9 +17,9 @@ public:
     using Type<Float>::Type; // Inherit the constructor from Type
 
     Float(double value) : 
-        Type<Float>(std::make_shared<Constant<double>>(value)) {}
+        Type<Float>(std::make_shared<Constant>(std::to_string(value))) {}
     Float(float value) : 
-        Type<Float>(std::make_shared<Constant<float>>(value)) {}
+        Type<Float>(std::make_shared<Constant>(std::to_string(value))) {}
 };
 
 Function<Float,Float,Float> _plus_(

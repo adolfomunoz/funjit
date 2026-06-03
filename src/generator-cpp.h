@@ -1,6 +1,7 @@
 #pragma once
 
 #include "generator.h"
+#include "op.h"
 #include <set>
 #include <iostream>
 #include <fstream>
@@ -20,13 +21,54 @@
 
 namespace funjit {
 class GeneratorCpp : public Generator {
+
+    class Statement {
+    public:
+        virtual ~Statement() = default;
+        virtual std::string code() const = 0;
+    };
+
+    class Assignment : public Statement {
+        std::string type;
+        std::string var_name;
+        std::string expression;
+    public:
+        Assignment(const std::string& type, const std::string& var_name, const std
+::string& expression) : type(type), var_name(var_name), expression(expression) {}
+        std::string code() const override {
+            std::string c;
+            if (type.empty()) {
+                c+="    " + var_name;
+            } else {
+                c+="    " + type + " " + var_name;
+            }
+            if (!expression.empty()) {
+                c+=" = " + expression;
+                #ifdef FUNJIT_DEBUG
+                c+="std::cerr<< ;\n\"" + var_name + " = \" << " + var_name + " << std::endl";
+                #endif
+            }
+            c+=";\n";
+            return c;
+        }
+    };
+
+    class Block : public Statement {
+        std::unique_ptr<GeneratorCpp> block;
+    public:
+        Block(std::unique_ptr<GeneratorCpp> block) : block(std::move(block)) {}
+        std::string code() const override {
+            return block->code();
+        }
+        GeneratorCpp& generator() { return *block; }
+    };
+
     std::string header;
     GeneratorCpp* parent = nullptr; // For future block handling
-
-    std::string assignments;
-    std::list<std::unique_ptr<GeneratorCpp>> blocks; // For future block handling
-    std::list<GeneratorCpp> nestedBlocks; // For future block handling
+    std::list<std::unique_ptr<Statement>> statements;
     std::set<std::string> declaredVariables;
+
+
     bool first_jit_call = true;
     #ifdef _WIN32  
     mutable HMODULE handle = nullptr; // Windows handle for DLL
@@ -35,8 +77,7 @@ class GeneratorCpp : public Generator {
     #endif
 public:
     void reset() override {
-        assignments.clear();
-        blocks.clear();
+        statements.clear();
         declaredVariables.clear();
     }
 
@@ -69,43 +110,131 @@ private:
         return declared;
     }
 
+    std::string current_expression;
+
+
+
 public:
-    virtual void assignment(const std::string& type, const std::string& var_name, 
-        const std::string& expression = "") override {
+    void assignment(const std::string& type, const std::string& var_name, const std::string& expression = "") {
         if (!type.empty()) {
             if (!is_declared(var_name)) {
                 if (expression.empty()) {
-                    assignments += "    " + type + " " + var_name + ";\n";
+                    statements.push_back(std::make_unique<Assignment>(type, var_name, ""));
                 } else {
-                    assignments += "    " + type + " " + var_name + " = " + expression + ";\n";
+                    statements.push_back(std::make_unique<Assignment>(type, var_name, expression));
                 }
                 declaredVariables.insert(var_name);
             }
         } else { // If type is empty we assume a prior declaration.
             if (!expression.empty()) {
-                assignments += "    " + var_name + " = " + expression + ";\n";
+                statements.push_back(std::make_unique<Assignment>("", var_name, expression));
             }
         }
     }
 
-    virtual std::string code(const std::string& expression = "", const std::string& type = "") const override {
-        std::stringstream sstr;
-        sstr<<type<<" "<<header<<" {\n"<<assignments;
-        for (const auto& block : blocks) {
-            sstr << block->code();
+    unsigned int indentation_level() const {
+        unsigned int level = 0;
+        const GeneratorCpp* current = this;
+        while (current->parent) {
+            level++;
+            current = current->parent;
         }
-        if (!expression.empty()) {
-            sstr<<"    return "<<expression<<";\n}";
+        return level;
+    }
+
+    std::string indent() const {
+        return std::string(indentation_level() * 4, ' ');
+    }
+
+
+    std::string code() const {
+        std::stringstream sstr;
+        sstr << indent() << header << " {\n";
+        for (const auto& statement : statements) {
+            sstr << indent() << statement->code();
+        }
+        sstr << indent() << "}\n";
+        return sstr.str();
+    }
+    std::string code(const Generable& gen) override {
+        std::stringstream sstr;
+        reset(); // Clear any previous state
+        std::string current_expression = gen.generate(*const_cast<GeneratorCpp*>(this));
+        sstr << indent() << gen.type() << " " << header << " {\n";
+        for (const auto& statement : statements) {
+            sstr << indent() << statement->code();
+        }
+        if (!current_expression.empty()) {
+            sstr << indent() << "    return " << current_expression << ";\n" << indent() << "}";
         } else {
-            sstr<<"}\n";
+            sstr << indent() << "}\n";
         }
         return sstr.str();
     }
 
-    virtual Generator& block(const std::string& header) override {
-        blocks.push_back(std::make_unique<GeneratorCpp>(header, this));
-        return *blocks.back();
+    GeneratorCpp& block(const std::string& header) {
+        statements.push_back(std::make_unique<Block>(std::make_unique<GeneratorCpp>(header, this)));
+        return dynamic_cast<Block*>(statements.back().get())->generator();
     }
+
+    std::string generate(const Generable& gen) {
+        if (gen.get_op()->is_simple()) {
+            return gen.get_op()->accept(*this, {});
+        } else {
+            std::string result_var = "v_" + std::to_string(gen.get_op()->id());
+            assignment(gen.type(), result_var, gen.get_op()->accept(*this, {}));
+            return result_var;
+        }
+    }
+
+    std::string visit(const BinaryOp& op, const std::vector<const Generable*>& args) override {
+        return "(" + args[0]->generate(*this) + " " + op.operation() + " " + args[1]->generate(*this) + ")";
+    }
+
+    std::string visit(const PrimitiveFunction& op, const std::vector<const Generable*>& args) override {
+        std::string current_expression = op.function_name() + "(";
+        for (const auto& arg : args) {
+            current_expression += arg->generate(*this) + ", ";
+        }
+        if (!args.empty()) {
+            current_expression.pop_back(); // Remove the last space
+            current_expression.pop_back(); // Remove the last comma
+        }
+        current_expression += ")";
+        return current_expression;
+    }
+
+    std::string visit(const IfThenElse& op, const std::vector<const Generable*>& args) override {
+        if (args[1]->get_op()->is_simple() && args[2]->get_op()->is_simple()) {
+            // If the condition is simple, we can generate a straightforward ternary expression
+            return "(" + args[0]->generate(*this) + " ? " + args[1]->generate(*this) + " : " + args[2]->generate(*this) + ")";
+        } else { //If either branch is complex, we use an if with temporal variables to ensure the condition is only evaluated once and the branches are only evaluated when needed.
+            std::string result_var = "v_" + std::to_string(op.id());
+            this->assignment(args[1]->type(), result_var);
+            auto& true_block = this->block("if (" + args[0]->generate(*this) + ")");
+            true_block.assignment("",result_var, args[1]->generate(true_block));
+            auto& false_block = this->block("else");
+            false_block.assignment("",result_var, args[2]->generate(false_block));
+            return result_var;
+        }    
+    }
+
+    std::string visit(const Until& op, const std::vector<const Generable*>& args) override {
+        std::string result_var = "v_" + std::to_string(op.id());
+        std::string condition_var = "c_" + std::to_string(op.id());
+        Symbol symbol(result_var);
+        this->assignment(args[2]->type(), result_var, args[2]->get_op()->accept(*this, {}));
+        this->assignment("bool", condition_var, args[0]->get_op()->accept(*this, { &symbol }));
+        auto& loop_block = this->block("while (!" + condition_var + ")");
+        loop_block.assignment("", result_var, args[1]->get_op()->accept(loop_block, { &symbol }));
+        loop_block.assignment("", condition_var, args[0]->get_op()->accept(loop_block, { &symbol }));
+        return result_var;
+    }
+
+    std::string visit(const Constant& op, const std::vector<const Generable*>& args) override {
+        return op.value();
+    }
+
 
     /**
      * @brief Takes raw generated C++ code, compiles it into a shared object (.so/.dll),
@@ -130,6 +259,9 @@ public:
         if (!out) {
             throw std::runtime_error("JIT Error: Failed to create temporary source file.");
         }
+        #ifdef FUNJIT_DEBUG
+        out << "#include <iostream>\n";
+        #endif
         out << "extern \"C\" {\n" << source_code << "\n}\n";
         out.close();
 
