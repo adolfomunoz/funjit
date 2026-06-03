@@ -1,6 +1,6 @@
 #pragma once
 
-#include "function-impl.h"
+#include "op.h"
 #include <concepts>
 
 namespace funjit {
@@ -9,15 +9,15 @@ namespace funjit {
  * the concept that checks is easier to implement.
  */
 class Generic : public Generable {
-    std::shared_ptr<FunctionImpl> impl;
+    std::shared_ptr<Op> op;
 public:
     template<typename T>
-    Generic(const Type<T>& t) : impl(t.impl) {}
-    Generic(std::shared_ptr<FunctionImpl> impl) : impl(impl) {} 
-    std::shared_ptr<FunctionImpl> get_impl() const override { return impl; } 
+    Generic(const Type<T>& t) : op(t.op) {}
+    Generic(std::shared_ptr<Op> op) : op(op) {} 
+    std::shared_ptr<Op> get_op() const override { return op; } 
 
     std::string generate(Generator& gen) const override {
-        return impl->generate(gen);
+        return op->generate(gen);
     }
 };
 

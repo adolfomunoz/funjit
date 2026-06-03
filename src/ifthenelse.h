@@ -5,7 +5,7 @@
 
 namespace funjit {
 
-class IfThenElse : public FunctionImpl {
+class IfThenElse : public Op {
 public:
     IfThenElse() = default;
     virtual ~IfThenElse() = default;
@@ -13,7 +13,7 @@ public:
         if (args.size() != 3) {
             throw std::invalid_argument("IfThenElse requires exactly three arguments");
         }
-        if (args[1]->get_impl()->is_simple() && args[2]->get_impl()->is_simple()) {
+        if (args[1]->get_op()->is_simple() && args[2]->get_op()->is_simple()) {
             // If the condition is simple, we can generate a straightforward ternary expression
             return "(" + args[0]->generate(gen) + " ? " + args[1]->generate(gen) + " : " + args[2]->generate(gen) + ")";
         } else { //If either branch is complex, we use an if with temporal variables to ensure the condition is only evaluated once and the branches are only evaluated when needed.

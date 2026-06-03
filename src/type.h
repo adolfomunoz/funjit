@@ -4,7 +4,7 @@
 #include <string>
 #include <sstream>
 #include <iomanip>
-#include "function-impl.h"
+#include "op.h"
 
 namespace funjit {
 
@@ -27,24 +27,24 @@ struct native {
  */
 template<typename Self>
 class Type : public Generable {
-    std::shared_ptr<FunctionImpl> impl;
+    std::shared_ptr<Op> op;
     friend class Generic;
 public:
-    Type(std::shared_ptr<FunctionImpl> impl) : impl(impl) {}
-    std::shared_ptr<FunctionImpl> get_impl() const override { return impl; }
+    Type(std::shared_ptr<Op> op) : op(op) {}
+    std::shared_ptr<Op> get_op() const override { return op; }
     std::string type() const override { return native<Self>::type_name(); }
     std::string generate(Generator& gen) const override {
-        if ((!impl->is_simple()) && (impl.use_count() > 1)) {
-            gen.assignment(type(), "v_" + std::to_string(impl->id()), impl->generate(gen));
-            return "v_" + std::to_string(impl->id());
+        if ((!op->is_simple()) && (op.use_count() > 1)) {
+            gen.assignment(type(), "v_" + std::to_string(op->id()), op->generate(gen));
+            return "v_" + std::to_string(op->id());
         } else {
-            return impl->generate(gen);
+            return op->generate(gen);
         } 
     }
 };
 
 template<typename Data>
-class Constant : public FunctionImpl {
+class Constant : public Op {
     Data data;
 public:
     Constant(const Data& data) : data(data) {}
@@ -66,7 +66,7 @@ public:
 
 
 class Symbol : public Generable {
-    class Impl : public FunctionImpl {
+    class Impl : public Op {
         std::string name;
     public:        Impl(const std::string& name) : name(name) {}
         virtual ~Impl() = default;
@@ -76,15 +76,15 @@ class Symbol : public Generable {
         bool is_simple() const override { return true; }
     };
 
-    std::shared_ptr<Impl> impl;
+    std::shared_ptr<Impl> op;
     
 public:
-    Symbol(const std::string& name) : impl(std::make_shared<Impl>(name)) {}
+    Symbol(const std::string& name) : op(std::make_shared<Impl>(name)) {}
     virtual ~Symbol() = default;
     virtual std::string generate(Generator& gen) const override {
-        return impl->generate(gen);
+        return op->generate(gen);
     }
-    std::shared_ptr<FunctionImpl> get_impl() const override { return impl; }
+    std::shared_ptr<Op> get_op() const override { return op; }
 };
 
 

@@ -5,7 +5,7 @@
 
 namespace funjit {
 
-class Until : public FunctionImpl {
+class Until : public Op {
 public:
     Until() = default;
     virtual ~Until() = default;
@@ -17,10 +17,10 @@ public:
         std::string condition_var = "c_" + std::to_string(this->id());
         Symbol symbol(result_var);
         gen.assignment(args[2]->type(), result_var, args[2]->generate(gen));
-        gen.assignment("bool", condition_var, args[0]->get_impl()->generate(gen, { &symbol }));
+        gen.assignment("bool", condition_var, args[0]->get_op()->generate(gen, { &symbol }));
         auto& loop_block = gen.block("while (" + condition_var + ")");
-        loop_block.assignment("", result_var, args[1]->get_impl()->generate(loop_block, { &symbol }));
-        loop_block.assignment("", condition_var, args[0]->get_impl()->generate(loop_block, { &symbol }));
+        loop_block.assignment("", result_var, args[1]->get_op()->generate(loop_block, { &symbol }));
+        loop_block.assignment("", condition_var, args[0]->get_op()->generate(loop_block, { &symbol }));
         return result_var;
     }
 };

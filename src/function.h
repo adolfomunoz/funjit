@@ -4,7 +4,7 @@
 #include <tuple>
 #include <type_traits>
 #include <concepts>
-#include "function-impl.h"
+#include "op.h"
 #include "type.h"
 #include "generic.h"
 
@@ -15,7 +15,7 @@ namespace funjit {
  * @brief This is going to represent a function in our JIT compiler. 
  * 
  * This is what the user sees. However, this follows a PIMPL pattern, 
- * so the actual implementation is hidden in FunctionImpl. 
+ * so the actual implementation is hidden in Op. 
  * This allows us to have different internal implementations that are 
  * hidden from the user
  * 
@@ -26,7 +26,7 @@ namespace funjit {
  */
 template<typename ... T>
 class Function {
-    std::shared_ptr<FunctionImpl> impl;
+    std::shared_ptr<Op> op;
 public:
 
 };
@@ -64,25 +64,6 @@ struct isGenericFunction<Function<Args...>>
 
 template<typename T>
 concept FunjitType = ConcreteType<T> || GenericType<T>;
-
-template<typename P1>
-class Curried : public FunctionImpl {
-    std::shared_ptr<FunctionImpl> func;
-    unsigned int num_args;
-    P1 arg1;
-public:
-    Curried(std::shared_ptr<FunctionImpl> func, unsigned int num_args, const P1& arg1) : 
-            func(func), num_args(num_args), arg1(arg1) {}
-
-    virtual std::string generate(Generator& gen, const std::vector<const Generable*>& args) const override {
-        if (args.size() != num_args) {
-            throw std::invalid_argument("Expected " + std::to_string(num_args) + " arguments, but got " + std::to_string(args.size()));
-        }
-        std::vector<const Generable*> new_args = {&arg1};
-        new_args.insert(new_args.end(), args.begin(), args.end());
-        return func->generate(gen, new_args);
-    }
-};
 
 
 template<typename From, typename To, typename T>
@@ -135,12 +116,12 @@ template<typename R, typename T> struct is_function<function_bridge<R, T>> : std
 template<typename P, typename R>
 requires (FunjitType<P> && FunjitType<R>)
 class Function<P, R> : public Generable {
-    std::shared_ptr<FunctionImpl> impl;
+    std::shared_ptr<Op> op;
 public:
     using return_type = R;
     using arguments_tuple = std::tuple<P>;
 
-    std::shared_ptr<FunctionImpl> get_impl() const { return impl; }
+    std::shared_ptr<Op> get_op() const { return op; }
 
     template<typename F>
     requires 
@@ -148,28 +129,28 @@ public:
 //        GenericType<Function>)    && (!is_function<std::decay_t<F>>::value)
         std::is_invocable_r_v<R, F, P> && (!is_function<std::decay_t<F>>::value)
     Function(F&& func) :
-        impl(std::make_shared<UserFunction<std::decay_t<F>, R, P>>(std::forward<F>(func))) {}
+        op(std::make_shared<UserFunction<std::decay_t<F>, R, P>>(std::forward<F>(func))) {}
 
-    Function(std::shared_ptr<FunctionImpl> impl) : 
-        impl(impl) {}
+    Function(std::shared_ptr<Op> op) : 
+        op(op) {}
 
     Function(const Function<P,R>& that) : 
-        impl(that.impl) {}
+        op(that.op) {}
 
     std::string generate(Generator& gen) const override {
         throw std::logic_error("Cannot generate a bare function value without arguments");
     }
 
-    std::string generate(Generator& gen, const P& arg) const { return impl->generate(gen, arg); }
+    std::string generate(Generator& gen, const P& arg) const { return op->generate(gen, arg); }
     
     R operator()(const P& arg) const requires (ConcreteType<P>){ 
-        return R(std::make_shared<Curried<P>>(impl, 0, arg));
+        return R(std::make_shared<Curried<P>>(op, 0, arg));
     }
 
     template<typename T>
     typename replacement<P, T, R>::type operator()(const T& arg) const requires (GenericType<P>) {
         return typename replacement<P, T, R>::type(
-            std::make_shared< Curried<T> >(impl, 0, arg)
+            std::make_shared< Curried<T> >(op, 0, arg)
         );
     }
     
@@ -186,9 +167,9 @@ public:
 template<typename R, typename P1, typename... Args>
 struct function_bridge<R, std::tuple<P1, Args...>> : public Generable {
 protected:
-    std::shared_ptr<FunctionImpl> impl;
+    std::shared_ptr<Op> op;
 public:
-    std::shared_ptr<FunctionImpl> get_impl() const { return impl; }
+    std::shared_ptr<Op> get_op() const { return op; }
 
     template<typename F>
     requires 
@@ -196,30 +177,30 @@ public:
 //        || GenericType<Function>) && (!is_function<std::decay_t<F>>::value)
         std::is_invocable_r_v<R, F, P1, Args...> && (!is_function<std::decay_t<F>>::value)
     function_bridge(F&& func) :
-        impl(std::make_shared<UserFunction<std::decay_t<F>, R, P1, Args...>>(std::forward<F>(func))) {}
+        op(std::make_shared<UserFunction<std::decay_t<F>, R, P1, Args...>>(std::forward<F>(func))) {}
     
-        function_bridge(std::shared_ptr<FunctionImpl> impl) : 
-        impl(impl) {}
+        function_bridge(std::shared_ptr<Op> op) : 
+        op(op) {}
 
     function_bridge(const function_bridge<R, std::tuple<P1, Args...>>& that) : 
-        impl(that.impl) {}
+        op(that.op) {}
 
     std::string generate(Generator& gen) const override {
         throw std::logic_error("Cannot generate a bare function value without arguments");
     }
 
     std::string generate(Generator& gen, const P1& arg1, const Args&... args) const { 
-        return impl->generate(gen, arg1, args...); 
+        return op->generate(gen, arg1, args...); 
     }
     
     Function<Args..., R> operator()(const P1& arg1) const requires ConcreteType<P1> {
-        return Function<Args..., R>(std::make_shared<Curried<P1>>(this->impl, sizeof...(Args), arg1));
+        return Function<Args..., R>(std::make_shared<Curried<P1>>(this->op, sizeof...(Args), arg1));
     }
 
     template<typename T>
     auto operator()(const T& arg1) const requires (GenericType<P1>) {
         return typename replacement<P1, T, Function<Args..., R>>::type(
-            std::make_shared<Curried<T>>(this->impl, sizeof...(Args), arg1)
+            std::make_shared<Curried<T>>(this->op, sizeof...(Args), arg1)
         );
     }
 
