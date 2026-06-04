@@ -179,7 +179,7 @@ public:
     }
 
     std::string generate(const Generable& gen) {
-        if (gen.get_op()->is_simple()) {
+        if (gen.get_op()->is_simple() || (gen.get_op().use_count() <= 1)) {
             return gen.get_op()->accept(*this, {});
         } else {
             std::string result_var = "v_" + std::to_string(gen.get_op()->id());

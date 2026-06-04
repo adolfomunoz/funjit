@@ -31,7 +31,7 @@ class Type : public Generable {
     friend class Generic;
 public:
     Type(std::shared_ptr<Op> op) : op(op) {}
-    std::shared_ptr<Op> get_op() const override { return op; }
+    const std::shared_ptr<Op>& get_op() const override { return op; }
     std::string type() const override { return native<Self>::type_name(); }
     std::string generate(Generator& gen) const override {
         return op->accept(gen, {});
@@ -41,15 +41,15 @@ public:
 
 
 class Symbol : public Generable {
-    std::shared_ptr<Constant> op;
+    std::shared_ptr<Op> op;
     
 public:
     Symbol(const std::string& name) : op(std::make_shared<Constant>(name)) {}
     virtual ~Symbol() = default;
     virtual std::string generate(Generator& gen) const override {
-        return gen.visit(*op,{});
+        return op->accept(gen, {});
     }
-    std::shared_ptr<Op> get_op() const override { return op; }
+    const std::shared_ptr<Op>& get_op() const override { return op; }
 };
 
 

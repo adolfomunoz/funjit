@@ -167,7 +167,7 @@ public:
     using return_type = R;
     using arguments_tuple = std::tuple<P>;
 
-    std::shared_ptr<Op> get_op() const { return op; }
+    const std::shared_ptr<Op>& get_op() const { return op; }
 
     template<typename F>
     requires 
@@ -215,7 +215,7 @@ struct function_bridge<R, std::tuple<P1, Args...>> : public Generable {
 protected:
     std::shared_ptr<Op> op;
 public:
-    std::shared_ptr<Op> get_op() const { return op; }
+    const std::shared_ptr<Op>& get_op() const { return op; }
 
     template<typename F>
     requires 

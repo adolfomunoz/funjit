@@ -19,7 +19,7 @@ public:
     virtual ~Generable() = default;
     virtual std::string generate(Generator& gen) const = 0;
     virtual std::string type() const { return "unknown"; }
-    virtual std::shared_ptr<Op> get_op() const = 0;
+    virtual const std::shared_ptr<Op>& get_op() const = 0;
 };
 
 /**
