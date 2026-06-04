@@ -156,6 +156,7 @@ public:
         sstr << indent() << "}\n";
         return sstr.str();
     }
+
     std::string code(const Generable& gen) override {
         std::stringstream sstr;
         reset(); // Clear any previous state
@@ -188,13 +189,13 @@ public:
     }
 
     std::string visit(const BinaryOp& op, const std::vector<const Generable*>& args) override {
-        return "(" + args[0]->generate(*this) + " " + op.operation() + " " + args[1]->generate(*this) + ")";
+        return "(" + generate(*args[0]) + " " + op.operation() + " " + generate(*args[1]) + ")";
     }
 
     std::string visit(const PrimitiveFunction& op, const std::vector<const Generable*>& args) override {
         std::string current_expression = op.function_name() + "(";
         for (const auto& arg : args) {
-            current_expression += arg->generate(*this) + ", ";
+            current_expression += generate(*arg) + ", ";
         }
         if (!args.empty()) {
             current_expression.pop_back(); // Remove the last space
@@ -211,10 +212,10 @@ public:
         } else { //If either branch is complex, we use an if with temporal variables to ensure the condition is only evaluated once and the branches are only evaluated when needed.
             std::string result_var = "v_" + std::to_string(op.id());
             this->assignment(args[1]->type(), result_var);
-            auto& true_block = this->block("if (" + args[0]->generate(*this) + ")");
-            true_block.assignment("",result_var, args[1]->generate(true_block));
+            auto& true_block = this->block("if (" + generate(*args[0]) + ")");
+            true_block.assignment("",result_var, true_block.generate(*args[1]));
             auto& false_block = this->block("else");
-            false_block.assignment("",result_var, args[2]->generate(false_block));
+            false_block.assignment("",result_var, false_block.generate(*args[2]));
             return result_var;
         }    
     }
@@ -223,7 +224,7 @@ public:
         std::string result_var = "v_" + std::to_string(op.id());
         std::string condition_var = "c_" + std::to_string(op.id());
         Symbol symbol(result_var);
-        this->assignment(args[2]->type(), result_var, args[2]->get_op()->accept(*this, {}));
+        this->assignment(args[2]->type(), result_var, generate(*args[2]));
         this->assignment("bool", condition_var, args[0]->get_op()->accept(*this, { &symbol }));
         auto& loop_block = this->block("while (!" + condition_var + ")");
         loop_block.assignment("", result_var, args[1]->get_op()->accept(loop_block, { &symbol }));
