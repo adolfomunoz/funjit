@@ -1,5 +1,6 @@
 #include "src/float.h"
 #include "src/bool.h"
+#include "src/native.h"
 #include "src/function.h"
 #include "src/generic-functions.h"
 #include "src/ifthenelse.h"

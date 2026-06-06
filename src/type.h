@@ -5,6 +5,7 @@
 #include <sstream>
 #include <iomanip>
 #include "op.h"
+#include "typeinfo-fwd.h"
 
 namespace funjit {
 
@@ -13,10 +14,7 @@ namespace funjit {
  * specific C++ native type. Must be specialized at every funjit type.
  */
 template<typename T>
-struct native {
-    using type = void; // Default to void, should be specialized for actual types
-    static const char* type_name() { return "void"; } // Default name, should be specialized
-};
+struct native;
 
 
 
@@ -32,7 +30,7 @@ class Type : public Generable {
 public:
     Type(std::shared_ptr<Op> op) : op(op) {}
     const std::shared_ptr<Op>& get_op() const override { return op; }
-    std::string type() const override { return native<Self>::type_name(); }
+    std::string type() const override { return TypeInfo<Self>::name(); }
     std::string generate(Generator& gen) const override {
         return op->accept(gen, {});
     }

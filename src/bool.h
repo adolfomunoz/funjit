@@ -39,14 +39,6 @@ inline Bool operator!(const Bool& a) {
     return _not_(a);
 }
 
-/**
- * @brief Specialization of the native type traits for our Bool type.
- */
-template<>
-struct native<Bool> {
-    using type = bool;
-    static const char* type_name() { return "bool"; }
-};
 
 
 } // namespace funjit

@@ -10,6 +10,9 @@
 #include <filesystem>
 #include <string>
 #include <list>
+#include <map>
+#include <vector>
+#include <algorithm>
 
 // Platform-specific headers for dynamic loading
 #ifdef _WIN32
@@ -45,7 +48,7 @@ class GeneratorCpp : public Generator {
             if (!expression.empty()) {
                 c+=" = " + expression;
                 #ifdef FUNJIT_DEBUG
-                c+="std::cerr<< ;\n\"" + var_name + " = \" << " + var_name + " << std::endl";
+                c+="; std::cerr<< ;\n\"" + var_name + " = \" << " + var_name + " << std::endl";
                 #endif
             }
             c+=";\n";
@@ -81,10 +84,10 @@ public:
         declaredVariables.clear();
     }
 
-    GeneratorCpp(const std::string& header = "funjit()",
+    GeneratorCpp(const std::string& header = "funjit",
         GeneratorCpp* parent = nullptr
     ) : header(header), parent(parent) {}
-    
+
     // Destructor to ensure any loaded library is freed
     ~GeneratorCpp() {
         if (handle) {
@@ -157,11 +160,102 @@ public:
         return sstr.str();
     }
 
+private:
+    std::map<std::string, std::string> type_mappings = {
+        {"Float", "float"},
+        {"Bool", "bool"}
+    };
+
+    std::map<std::string, std::string> native_type_mappings = {
+        {"Float", native<Float>::type_name()},
+        {"Bool", native<Bool>::type_name()}
+    };
+
+    static std::string strip_spaces(const std::string& s) {
+        std::string out;
+        for (char c : s) if (c != ' ') out += c;
+        return out;
+    }
+
+    std::string map_native_return(const std::string& funjit_type) const {
+        // Tokenize on "->" separators, strip spaces, take the rightmost token
+        std::string last;
+        std::string::size_type pos = 0;
+        while (pos < funjit_type.size()) {
+            auto arrow = funjit_type.find("->", pos);
+            std::string token = strip_spaces((arrow == std::string::npos)
+                ? funjit_type.substr(pos)
+                : funjit_type.substr(pos, arrow - pos));
+            if (!token.empty()) last = token;
+            if (arrow == std::string::npos) break;
+            pos = arrow + 2;
+        }
+        auto it = native_type_mappings.find(last);
+        if (it != native_type_mappings.end()) return it->second;
+        return last;
+    }
+
+    std::string map_native_args(const std::string& funjit_type) const {
+        // Collect all tokens split on "->", strip spaces
+        std::vector<std::string> tokens;
+        std::string::size_type pos = 0;
+        while (pos < funjit_type.size()) {
+            auto arrow = funjit_type.find("->", pos);
+            std::string token = strip_spaces((arrow == std::string::npos)
+                ? funjit_type.substr(pos)
+                : funjit_type.substr(pos, arrow - pos));
+            if (!token.empty()) tokens.push_back(token);
+            if (arrow == std::string::npos) break;
+            pos = arrow + 2;
+        }
+        // All tokens except the rightmost are parameters
+        std::string result = "(";
+        for (std::size_t i = 0; i + 1 < tokens.size(); ++i) {
+            if (i > 0) result += ", ";
+            auto it = native_type_mappings.find(tokens[i]);
+            result += (it != native_type_mappings.end() ? it->second : tokens[i]);
+            result += " p_" + std::to_string(i);
+        }
+        result += ")";
+        return result;
+    }
+
+    std::vector<Symbol> symbol_native_args(const std::string& funjit_type) const {
+        // Count tokens split on "->"; all except the rightmost become parameters
+        std::vector<Symbol> result;
+        std::string::size_type pos = 0;
+        std::size_t index = 0;
+        while (pos < funjit_type.size()) {
+            auto arrow = funjit_type.find("->", pos);
+            // If there is a next arrow, this token is a parameter
+            if (arrow != std::string::npos) {
+                result.emplace_back("p_" + std::to_string(index++));
+            }
+            if (arrow == std::string::npos) break;
+            pos = arrow + 2;
+        }
+        return result;
+    }
+
+    std::string map_type(const std::string& funjit_type) const {
+        auto it = type_mappings.find(funjit_type);
+        if (it != type_mappings.end()) {
+            return it->second;
+        }
+        return funjit_type; // Default to the original type name if no mapping is found
+    }
+
+public:
     std::string code(const Generable& gen) override {
         std::stringstream sstr;
         reset(); // Clear any previous state
-        std::string current_expression = gen.generate(*const_cast<GeneratorCpp*>(this));
-        sstr << indent() << gen.type() << " " << header << " {\n";
+        std::vector<Symbol> native_args = symbol_native_args(gen.type());
+        std::vector<const Generable*> arg_ptrs;
+        for (const auto& sym : native_args) {
+            arg_ptrs.push_back(&sym);
+        }
+        std::string current_expression = gen.get_op()->accept(*this, arg_ptrs);
+        sstr << indent() << map_native_return(gen.type()) << " " << header << map_native_args(gen.type()) << " {\n";
         for (const auto& statement : statements) {
             sstr << indent() << statement->code();
         }
@@ -183,7 +277,7 @@ public:
             return gen.get_op()->accept(*this, {});
         } else {
             std::string result_var = "v_" + std::to_string(gen.get_op()->id());
-            assignment(gen.type(), result_var, gen.get_op()->accept(*this, {}));
+            assignment(map_type(gen.type()), result_var, gen.get_op()->accept(*this, {}));
             return result_var;
         }
     }
@@ -208,10 +302,10 @@ public:
     std::string visit(const IfThenElse& op, const std::vector<const Generable*>& args) override {
         if (args[1]->get_op()->is_simple() && args[2]->get_op()->is_simple()) {
             // If the condition is simple, we can generate a straightforward ternary expression
-            return "(" + args[0]->generate(*this) + " ? " + args[1]->generate(*this) + " : " + args[2]->generate(*this) + ")";
+            return "(" + generate(*args[0]) + " ? " + generate(*args[1]) + " : " + generate(*args[2]) + ")";
         } else { //If either branch is complex, we use an if with temporal variables to ensure the condition is only evaluated once and the branches are only evaluated when needed.
             std::string result_var = "v_" + std::to_string(op.id());
-            this->assignment(args[1]->type(), result_var);
+            this->assignment(map_type(args[1]->type()), result_var);
             auto& true_block = this->block("if (" + generate(*args[0]) + ")");
             true_block.assignment("",result_var, true_block.generate(*args[1]));
             auto& false_block = this->block("else");
@@ -224,7 +318,7 @@ public:
         std::string result_var = "v_" + std::to_string(op.id());
         std::string condition_var = "c_" + std::to_string(op.id());
         Symbol symbol(result_var);
-        this->assignment(args[2]->type(), result_var, generate(*args[2]));
+        this->assignment(map_type(args[2]->type()), result_var, generate(*args[2]));
         this->assignment("bool", condition_var, args[0]->get_op()->accept(*this, { &symbol }));
         auto& loop_block = this->block("while (!" + condition_var + ")");
         loop_block.assignment("", result_var, args[1]->get_op()->accept(loop_block, { &symbol }));

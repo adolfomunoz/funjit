@@ -7,6 +7,7 @@
 #include "op.h"
 #include "type.h"
 #include "generic.h"
+#include "typeinfo-fwd.h"
 
 namespace funjit {
 
@@ -206,6 +207,9 @@ public:
             return (*this)(next(arg));
         };
     }
+
+    std::string type() const override { return TypeInfo<Function<P, R>>::name(); }
+
 };
 
 
@@ -269,6 +273,8 @@ public:
     using arguments_tuple = decltype(std::tuple_cat(
         std::declval<std::tuple<P1>>(), 
         std::declval<typename Function<Rest...>::arguments_tuple>()));
+
+    std::string type() const override { return TypeInfo<Function<P1, Rest...>>::name(); }
 
     using function_bridge<return_type, arguments_tuple>::function_bridge;
 };

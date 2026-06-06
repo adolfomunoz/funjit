@@ -96,14 +96,5 @@ inline Bool operator>=(const Float& a, const Float& b) {
 }
 
 
-/**
- * @brief Specialization of the native type traits for our Float type. 
- * This helps the code generator to identify the corect C++ type.
- */
-template<>
-struct native<Float> {
-    using type = float;
-    static const char* type_name() { return "float"; }
-};
 
 } // namespace funjit

@@ -18,9 +18,11 @@ int main() {
     };
 
     funjit::GeneratorCpp gen;
-    std::string generated_code = gen.code(sqrt_approx(256.0f));
+    std::string generated_code = gen.code(sqrt_approx);
     std::cout << "Generated C++ code:\n" << generated_code << std::endl << std::endl;    
-    auto result = funjit::jit(gen, sqrt_approx(256.0f));
-    std::cout << result << std::endl; 
+    auto f = funjit::jit(gen, sqrt_approx);
+    for (float x = 0.0f; x <= 10.0f; x += 1.0f) {
+        std::cout << "sqrt(" << x*x << ") = " << f(x*x) << std::endl;
+    }
     return 0;
 }
