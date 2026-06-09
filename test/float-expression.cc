@@ -4,7 +4,7 @@
 int main() {
     funjit::Float a = 3.0f;
     funjit::Float b = 5.0f;
-    funjit::Float s = 1.0f + a + b;
+    funjit::Float s = funjit::substract(b, a) + 1.0f;
     funjit::GeneratorCpp gen;
     std::string generated_code = gen.code(s);
     std::cout << "Generated C++ code:\n" << generated_code << std::endl << std::endl;    

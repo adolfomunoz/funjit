@@ -22,6 +22,14 @@ struct TypeInfo<T> {
     }
 };
 
+template<template<typename> typename Typeclass, typename T>
+requires GenericType<T>
+struct TypeInfo<Typeclass<T>> {
+    static std::string name() {
+        return T::generic_name();
+    }
+};
+
 
 template<>
 struct TypeInfo<Float> {

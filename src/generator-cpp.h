@@ -274,9 +274,11 @@ public:
 
     std::string generate(const Generable& gen) {
         if (gen.get_op()->is_simple() || (gen.get_op().use_count() <= 1)) {
+            std::cerr<<"generate simple "<<gen.type()<<" "<<gen.get_op()->id()<<" "<<gen.get_op().use_count()<<std::endl;
             return gen.get_op()->accept(*this, {});
         } else {
             std::string result_var = "v_" + std::to_string(gen.get_op()->id());
+            std::cerr<<"generate cached "<<gen.type()<<" "<<gen.get_op()->id()<<" "<<gen.get_op().use_count()<<std::endl;
             assignment(map_type(gen.type()), result_var, gen.get_op()->accept(*this, {}));
             return result_var;
         }

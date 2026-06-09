@@ -3,6 +3,11 @@
 #include <string>
 #include <atomic>
 #include <vector>
+#include <list>
+#include <tuple>
+#include <map>
+#include <algorithm>
+#include <iostream>
 #include "generator.h"
 
 namespace funjit {
@@ -22,8 +27,7 @@ public:
     virtual const std::shared_ptr<Op>& get_op() const = 0;
 };
 
-/**
- * @brief This is the implementation class for the Function template.
+/** @brief This is the implementation class for the Function template.
  * 
  * This class contains the actual implementation details for a function in our JIT compiler.
  * It follows a PIMPL pattern, so the user only interacts with the Function class,

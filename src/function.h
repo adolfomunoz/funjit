@@ -44,7 +44,7 @@ public:
         // 1. Convert each raw Generable* back into its respective frontend type
         // 2. Pass them all as distinct arguments into the lambda
         return func(
-            *static_cast<const typename std::tuple_element<Is, ArgTuple>::type*>(args[Is])...
+            static_cast<const typename std::tuple_element<Is, ArgTuple>::type&>(*args[Is])...
         ).get_op()->accept(gen, {});
     }
 
@@ -65,8 +65,9 @@ class Curried : public Op {
     unsigned int num_args;
     P1 arg1;
 public:
-    Curried(std::shared_ptr<Op> func, unsigned int num_args, const P1& arg1) : 
-            func(func), num_args(num_args), arg1(arg1) {}
+    Curried(const std::shared_ptr<Op>& func, unsigned int num_args, const P1& arg1) : 
+            func(func), num_args(num_args), arg1(arg1) { }
+
 
     std::string accept(Generator& gen, const std::vector<const Generable*>& args) const override {
         if (args.size() != num_args) {
@@ -118,7 +119,7 @@ struct replacement {
     using type = T; // Default: From is concrete or lists exhausted — nothing to replace
 };
 
-//I have realized that I need to transform generics into generics as well so I remove the r
+//I have realized that I need to transform generics into generics as well so I remove the
 // requirement of ConcreteType<To> in the next specializations
 template<typename From, typename To>
 requires (GenericType<From> && (!isGenericFunction<From>::value))
@@ -126,11 +127,32 @@ struct replacement<From, To, From> {
     using type = To; // Replace From with To
 };
 
+//The same than above but with a typeclass for the generic parameter
+template<template<typename> typename Typeclass, typename From, typename To>
+requires (GenericType<From> && (!isGenericFunction<From>::value))
+struct replacement<Typeclass<From>, To, Typeclass<From>> {
+    using type = To;
+
+    //Tests the constraint with a static assert:
+    static_assert(Typeclass<From>::template satisfies<From>, "Type substitution error: Provided type does not satisfy the typeclass constraint.");
+};
+
 template<typename From, typename To, typename... Args>
 requires (GenericType<From> && (!isGenericFunction<From>::value))
 struct replacement<From, To, Function<Args...>> {
     using type = Function<typename replacement<From, To, Args>::type...>;
 };
+
+//The same than above but with a typeclass for the generic parameter
+template<template<typename> typename Typeclass, typename From, typename To, typename... Args>
+requires (GenericType<From> && (!isGenericFunction<From>::value))
+struct replacement<Typeclass<From>, To, Function<Args...>> {
+    using type = Function<typename replacement<Typeclass<From>, To, Args>::type...>;
+
+    //Tests the constraint with a static assert:
+    static_assert(Typeclass<From>::template satisfies<From>, "Type substitution error: Provided type does not satisfy the typeclass constraint.");
+};
+
 
 template<typename Arg1, typename Arg2, typename T, typename... Args1, typename... Args2>
 requires (GenericType<Arg1>)
@@ -168,17 +190,16 @@ public:
     using return_type = R;
     using arguments_tuple = std::tuple<P>;
 
-    const std::shared_ptr<Op>& get_op() const { return op; }
+    const std::shared_ptr<Op>& get_op() const { 
+        return op; 
+    }
 
     template<typename F>
-    requires 
-//        ((ConcreteType<Function> && std::is_invocable_r_v<R, F, P>) || 
-//        GenericType<Function>)    && (!is_function<std::decay_t<F>>::value)
-        std::is_invocable_r_v<R, F, P> && (!is_function<std::decay_t<F>>::value)
+    requires std::is_invocable_r_v<R, F, P> && (!is_function<std::decay_t<F>>::value)
     Function(F&& func) :
         op(std::make_shared<UserFunction<std::decay_t<F>, R, P>>(std::forward<F>(func))) {}
 
-    Function(std::shared_ptr<Op> op) : 
+    Function(const std::shared_ptr<Op>& op) : 
         op(op) {}
 
     Function(const Function<P,R>& that) : 
@@ -201,13 +222,6 @@ public:
         );
     }
     
-    template<typename Q>
-    Function<Q, R> operator*(Function<Q, P> next) const requires (ConcreteType<P>) {
-        return [*this, next](const Q& arg) {
-            return (*this)(next(arg));
-        };
-    }
-
     std::string type() const override { return TypeInfo<Function<P, R>>::name(); }
 
 };
@@ -229,7 +243,7 @@ public:
     function_bridge(F&& func) :
         op(std::make_shared<UserFunction<std::decay_t<F>, R, P1, Args...>>(std::forward<F>(func))) {}
     
-        function_bridge(std::shared_ptr<Op> op) : 
+        function_bridge(const std::shared_ptr<Op>& op) : 
         op(op) {}
 
     function_bridge(const function_bridge<R, std::tuple<P1, Args...>>& that) : 
