@@ -133,8 +133,8 @@ requires (GenericType<From> && (!isGenericFunction<From>::value))
 struct replacement<Typeclass<From>, To, Typeclass<From>> {
     using type = To;
 
-    //Tests the constraint with a static assert:
-    static_assert(Typeclass<From>::template satisfies<From>, "Type substitution error: Provided type does not satisfy the typeclass constraint.");
+    //Tests the constraint with a static assert (only for concrete substitutions; generic-to-generic is always valid):
+    static_assert(!ConcreteType<To> || Typeclass<From>::template satisfies<To>, "Type substitution error: Provided type does not satisfy the typeclass constraint.");
 };
 
 template<typename From, typename To, typename... Args>
@@ -149,8 +149,8 @@ requires (GenericType<From> && (!isGenericFunction<From>::value))
 struct replacement<Typeclass<From>, To, Function<Args...>> {
     using type = Function<typename replacement<Typeclass<From>, To, Args>::type...>;
 
-    //Tests the constraint with a static assert:
-    static_assert(Typeclass<From>::template satisfies<From>, "Type substitution error: Provided type does not satisfy the typeclass constraint.");
+    //Tests the constraint with a static assert (only for concrete substitutions; generic-to-generic is always valid):
+    static_assert(!ConcreteType<To> || Typeclass<From>::template satisfies<To>, "Type substitution error: Provided type does not satisfy the typeclass constraint.");
 };
 
 
