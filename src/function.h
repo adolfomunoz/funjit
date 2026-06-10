@@ -41,10 +41,11 @@ public:
     std::string generate_with_tuple(Generator& gen, const std::vector<const Generable*>& args, std::index_sequence<Is...>) const {
         using ArgTuple = std::tuple<Args...>;
         
-        // 1. Convert each raw Generable* back into its respective frontend type
-        // 2. Pass them all as distinct arguments into the lambda
+        // Reconstruct each argument by wrapping its Op in the expected frontend type.
+        // We cannot static_cast Generable* to an unrelated type (e.g. Float* to Num<generic::a>&),
+        // so we construct a proper object of the right type from the underlying Op instead.
         return func(
-            static_cast<const typename std::tuple_element<Is, ArgTuple>::type&>(*args[Is])...
+            typename std::tuple_element<Is, ArgTuple>::type(args[Is]->get_op())...
         ).get_op()->accept(gen, {});
     }
 
