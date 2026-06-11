@@ -1,5 +1,6 @@
 #pragma once
 
+#include "eq.h"
 #include "float.h"
 #include "bool.h"
 #include "function.h"
@@ -71,6 +72,7 @@ inline Function<Float, Bool> operator==(const Float& a, const SectionWildcard& b
     return Function<Float, Bool>([=](Float x) { return a == x; });
 }
 
+/*
 inline Function<Float, Float, Bool> operator!=(const SectionWildcard& a, const SectionWildcard& b) {
     return Function<Float, Float, Bool>([=](Float x, Float y) { return x != y; });
 }
@@ -82,6 +84,7 @@ inline Function<Float, Bool> operator!=(const SectionWildcard& a, const Float& b
 inline Function<Float, Bool> operator!=(const Float& a, const SectionWildcard& b) {
     return Function<Float, Bool>([=](Float x) { return a != x; });
 }
+*/ 
 
 inline Function<Float, Float, Bool> operator<(const SectionWildcard& a, const SectionWildcard& b) {
     return Function<Float, Float, Bool>([=](Float x, Float y) { return x < y; });

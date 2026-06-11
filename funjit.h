@@ -1,3 +1,4 @@
+#include "src/eq.h"
 #include "src/float.h"
 #include "src/bool.h"
 #include "src/native.h"

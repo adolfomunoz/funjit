@@ -60,13 +60,6 @@ inline Bool operator==(const Float& a, const Float& b) {
     return _eq_(a, b);  
 }
 
-Function<Float,Float,Bool> _neq_(
-    std::make_shared<BinaryOp>("!="));
-
-inline Bool operator!=(const Float& a, const Float& b) {
-    return _neq_(a, b);    
-}
-
 Function<Float,Float,Bool> _lt_(
     std::make_shared<BinaryOp>("<"));   
 

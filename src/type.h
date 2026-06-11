@@ -9,6 +9,9 @@
 
 namespace funjit {
 
+// Forward declaration so Type<Self> can provide operator!= without including bool.h
+class Bool;
+
 /** 
  * @brief This struct are the type traits that link the funjit type to the 
  * specific C++ native type. Must be specialized at every funjit type.
