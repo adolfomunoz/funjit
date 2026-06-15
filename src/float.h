@@ -2,6 +2,9 @@
 #include "type.h"
 #include "function.h"
 #include "bool.h"
+#include "eq.h"
+#include "ord.h"
+#include "num.h"
 
 namespace funjit {
 
@@ -12,7 +15,7 @@ namespace funjit {
  * It inherits from the Type class.
  * 
  */
-class Float : public Type<Float> {
+class Float : public Type<Float>, public InstanceEq<Float>, public InstanceOrd<Float>, public InstanceNum<Float> {
 public:
     using Type<Float>::Type; // Inherit the constructor from Type
 
@@ -20,7 +23,23 @@ public:
         Type<Float>(std::make_shared<Constant>(std::to_string(value))) {}
     Float(float value) : 
         Type<Float>(std::make_shared<Constant>(std::to_string(value))) {}
+
+private:
+    static Function<Float,Float,Bool> _eq_;
+    static Function<Float,Float,Bool> _lt_;
+public:
+    Bool operator==(const Float& that) const {
+        return _eq_(*this, that);
+    }
+    Bool operator<(const Float& that) const {
+        return _lt_(*this, that);
+    }
 };
+
+Function<Float,Float,Bool> Float::_eq_(
+    std::make_shared<BinaryOp>("=="));
+Function<Float,Float,Bool> Float::_lt_(
+    std::make_shared<BinaryOp>("<"));
 
 Function<Float,Float,Float> _plus_(
     std::make_shared<BinaryOp>("+"));
@@ -52,42 +71,6 @@ inline Float operator/(const Float& a, const Float& b) {
 
 // Unary Math Negation
 Function<Float, Float> negate(std::make_shared<PrimitiveFunction>("-"));
-
-Function<Float,Float,Bool> _eq_(
-    std::make_shared<BinaryOp>("=="));
-
-inline Bool operator==(const Float& a, const Float& b) {
-    return _eq_(a, b);  
-}
-
-Function<Float,Float,Bool> _lt_(
-    std::make_shared<BinaryOp>("<"));   
-
-inline Bool operator<(const Float& a, const Float& b) {
-    return _lt_(a, b);
-}
-
-Function<Float,Float,Bool> _gt_(
-    std::make_shared<BinaryOp>(">"));
-
-inline Bool operator>(const Float& a, const Float& b) {
-    return _gt_(a, b);
-}
-
-Function<Float,Float,Bool> _leq_(
-    std::make_shared<BinaryOp>("<="));
-
-inline Bool operator<=(const Float& a, const Float& b) {
-    return _leq_(a, b);
-}
-
-Function<Float,Float,Bool> _geq_(
-    std::make_shared<BinaryOp>(">="));
-
-inline Bool operator>=(const Float& a, const Float& b) {
-    return _geq_(a, b);
-}
-
 
 
 } // namespace funjit
