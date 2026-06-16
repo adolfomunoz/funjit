@@ -2,7 +2,6 @@
 
 #include "generic.h"
 #include "function.h"
-#include "ord.h"
 #include <concepts>
 
 namespace funjit {

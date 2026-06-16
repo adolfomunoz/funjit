@@ -6,6 +6,7 @@
 #include "src/composition.h"
 #include "src/generic-functions.h"
 #include "src/num.h"
+#include "src/real.h"
 #include "src/ifthenelse.h"
 #include "src/until.h"
 #include "src/sections.h"
