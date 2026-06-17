@@ -14,36 +14,48 @@ inline Function<Float, Float, Float> operator+(const SectionWildcard& a, const S
 }
 
 // We define these with the wildcard in both positions (first on the left and then on the right).
-inline Function<Float, Float> operator+(const SectionWildcard& a, const Float& b) {
-    return Function<Float, Float>([b](const Float& x) { return x + b; });
+template<typename T>
+requires ConceptNum<T>
+inline Function<T, T> operator+(const SectionWildcard& a, const T& b) {
+    return Function<T, T>([=](const T& x) { return x + b; });
 }
 
-inline Function<Float, Float> operator+(const Float& a, const SectionWildcard& b) {
-    return Function<Float, Float>([a](Float x) { return a + x; });
+template<typename T>
+requires ConceptNum<T>
+inline Function<T, T> operator+(const T& a, const SectionWildcard& b) {
+    return Function<T, T>([a](const T& x) { return a + x; });
 }
 
 inline Function<Float, Float, Float> operator-(const SectionWildcard& a, const SectionWildcard& b) {
     return Function<Float, Float, Float>([=](Float x, Float y) { return x - y; });
 }
 
-inline Function<Float, Float> operator-(const SectionWildcard& a, const Float& b) {
-    return Function<Float, Float>([=](Float x) { return x - b; });
-}
+template<typename T>
+requires ConceptNum<T>
+inline Function<T, T> operator-(const SectionWildcard& a, const T& b) {
+    return Function<T, T>([=](const T& x) { return x - b; });
+}   
 
-inline Function<Float, Float> operator-(const Float& a, const SectionWildcard& b) {
-    return Function<Float, Float>([=](Float x) { return a - x; });
-}
+template<typename T>
+requires ConceptNum<T>
+inline Function<T, T> operator-(const T& a, const SectionWildcard& b) {
+    return Function<T, T>([a](const T& x) { return a - x; });
+}   
 
 inline Function<Float, Float, Float> operator*(const SectionWildcard& a, const SectionWildcard& b) {
     return Function<Float, Float, Float>([=](Float x, Float y) { return x * y; });
 }
 
-inline Function<Float, Float> operator*(const SectionWildcard& a, const Float& b) {
-    return Function<Float, Float>([=](Float x) { return x * b; });
-}
+template<typename T>
+requires ConceptNum<T>
+inline Function<T, T> operator*(const SectionWildcard& a, const T& b) {
+    return Function<T, T>([=](const T& x) { return x * b; });
+}   
 
-inline Function<Float, Float> operator*(const Float& a, const SectionWildcard& b) {
-    return Function<Float, Float>([=](Float x) { return a * x; });
+template<typename T>
+requires ConceptNum<T>
+inline Function<T, T> operator*(const T& a, const SectionWildcard& b) {
+    return Function<T, T>([a](const T& x) { return a * x; });
 }
 
 inline Function<Float, Float, Float> operator/(const SectionWildcard& a, const SectionWildcard& b) {
@@ -64,12 +76,16 @@ inline Function<Float, Float, Bool> operator==(const SectionWildcard& a, const S
     return Function<Float, Float, Bool>([=](Float x, Float y) { return x == y; });
 }
 
-inline Function<Float, Bool> operator==(const SectionWildcard& a, const Float& b) {
-    return Function<Float, Bool>([=](Float x) { return x == b; });
+template<typename T>
+requires ConceptEq<T>
+inline Function<T, Bool> operator==(const SectionWildcard& a, const T& b) {
+    return Function<T, Bool>([=](const T& x) { return x == b; });
 }
 
-inline Function<Float, Bool> operator==(const Float& a, const SectionWildcard& b) {
-    return Function<Float, Bool>([=](Float x) { return a == x; });
+template<typename T>
+requires ConceptEq<T>
+inline Function<T, Bool> operator==(const T& a, const SectionWildcard& b) {
+    return Function<T, Bool>([=](const T& x) { return a == x; });
 }
 
 /*
@@ -90,49 +106,59 @@ inline Function<Float, Float, Bool> operator<(const SectionWildcard& a, const Se
     return Function<Float, Float, Bool>([=](Float x, Float y) { return x < y; });
 }
 
-inline Function<Float, Bool> operator<(const SectionWildcard& a, const Float& b) {
-    return Function<Float, Bool>([=](Float x) { return x < b; });
+template<typename T>
+requires ConceptOrd<T>
+inline Function<T, Bool> operator<(const SectionWildcard& a, const T& b) {
+    return Function<T, Bool>([=](const T& x) { return x < b; });
+}   
+
+template<typename T>
+requires ConceptOrd<T>
+inline Function<T, Bool> operator<(const T& a, const SectionWildcard& b) {
+    return Function<T, Bool>([=](const T& x) { return a < x; });
 }
 
-inline Function<Float, Bool> operator<(const Float& a, const SectionWildcard& b) {
-    return Function<Float, Bool>([=](Float x) { return a < x; });
-}
 
 inline Function<Float, Float, Bool> operator>(const SectionWildcard& a, const SectionWildcard& b) {
     return Function<Float, Float, Bool>([=](Float x, Float y) { return x > y; });
 }
 
-inline Function<Float, Bool> operator>(const SectionWildcard& a, const Float& b) {
-    return Function<Float, Bool>([=](Float x) { return x > b; });
+template<typename T>
+requires ConceptOrd<T>
+inline Function<T, Bool> operator>(const SectionWildcard& a, const T& b) {
+    return Function<T, Bool>([=](const T& x) { return x > b; });
 }
 
-inline Function<Float, Bool> operator>(const Float& a, const SectionWildcard& b) {
-    return Function<Float, Bool>([=](Float x) { return a > x; });
+template<typename T>
+requires ConceptOrd<T>
+inline Function<T, Bool> operator>(const T& a, const SectionWildcard& b) {
+    return Function<T, Bool>([=](const T& x) { return a > x; });
 }
 
-inline Function<Float, Float, Bool> operator<=(const SectionWildcard& a, const SectionWildcard& b) {
-    return Function<Float, Float, Bool>([=](Float x, Float y) { return x <= y; });
+template<typename T>
+requires ConceptOrd<T>
+inline Function<T, Bool> operator<=(const SectionWildcard& a, const T& b) {
+    return Function<T, Bool>([=](const T& x) { return x <= b; });
 }
 
-inline Function<Float, Bool> operator<=(const SectionWildcard& a, const Float& b) {
-    return Function<Float, Bool>([=](Float x) { return x <= b; });
+template<typename T>
+requires ConceptOrd<T>
+inline Function<T, Bool> operator<=(const T& a, const SectionWildcard& b) {
+    return Function<T, Bool>([=](const T& x) { return a <= x; });
 }
 
-inline Function<Float, Bool> operator<=(const Float& a, const SectionWildcard& b) {
-    return Function<Float, Bool>([=](Float x) { return a <= x; });
+template<typename T>
+requires ConceptOrd<T>
+inline Function<T, Bool> operator>=(const SectionWildcard& a, const T& b) {
+    return Function<T, Bool>([=](const T& x) { return x >= b; });
 }
 
-inline Function<Float, Float, Bool> operator>=(const SectionWildcard& a, const SectionWildcard& b) {
-    return Function<Float, Float, Bool>([=](Float x, Float y) { return x >= y; });
+template<typename T>
+requires ConceptOrd<T>
+inline Function<T, Bool> operator>=(const T& a, const SectionWildcard& b) {
+    return Function<T, Bool>([=](const T& x) { return a >= x; });
 }
 
-inline Function<Float, Bool> operator>=(const SectionWildcard& a, const Float& b) {
-    return Function<Float, Bool>([=](Float x) { return x >= b; });
-}
-
-inline Function<Float, Bool> operator>=(const Float& a, const SectionWildcard& b) {
-    return Function<Float, Bool>([=](Float x) { return a >= x; });
-}
 
 // Bool operators
 
