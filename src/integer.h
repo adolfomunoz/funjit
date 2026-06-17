@@ -22,11 +22,14 @@ public:
 
     Integer(int value) : 
         Type<Integer>(std::make_shared<Constant>(std::to_string(value))) {}
-   
 
 private:
     static Function<Integer,Integer,Bool> _eq_;
     static Function<Integer,Integer,Bool> _lt_;
+    static Function<Integer,Integer> _negate_;
+    static Function<Integer,Integer,Integer> _plus_;
+    static Function<Integer,Integer,Integer> _minus_;
+    static Function<Integer,Integer,Integer> _mul_;
 public:
     Bool operator==(const Integer& that) const {
         return _eq_(*this, that);
@@ -34,45 +37,35 @@ public:
     Bool operator<(const Integer& that) const {
         return _lt_(*this, that);
     }
-    Integer operator-() const;
+    Integer operator-() const {
+        return _negate_(*this);
+    }
+    Integer operator+(const Integer& that) const {
+        return _plus_(*this, that);
+    }
+    Integer operator-(const Integer& that) const {
+        return _minus_(*this, that);
+    }
+    Integer operator*(const Integer& that) const {
+        return _mul_(*this, that);
+    }
 };
 
 Function<Integer,Integer,Bool> Integer::_eq_(
     std::make_shared<BinaryOp>("=="));
 Function<Integer,Integer,Bool> Integer::_lt_(
     std::make_shared<BinaryOp>("<"));
-
-Function<Integer,Integer> _negate_(
+Function<Integer,Integer> Integer::_negate_(
     std::make_shared<PrimitiveFunction>("-"));
-
-inline Integer Integer::operator-() const {
-    return _negate_(*this);
-}
-
-Function<Integer,Integer,Integer> _plus_(
+Function<Integer,Integer,Integer> Integer::_plus_(
     std::make_shared<BinaryOp>("+"));
-
-inline Integer operator+(const Integer& a, const Integer& b) {
-    return _plus_(a, b);
-}
-
-Function<Integer,Integer,Integer> _minus_(
+Function<Integer,Integer,Integer> Integer::_minus_(
     std::make_shared<BinaryOp>("-"));
-
-inline Integer operator-(const Integer& a, const Integer& b) {
-    return _minus_(a, b);
-}
-
-Function<Integer,Integer,Integer> _mul_(
+Function<Integer,Integer,Integer> Integer::_mul_(
     std::make_shared<BinaryOp>("*"));
-
-inline Integer operator*(const Integer& a, const Integer& b) {
-    return _mul_(a, b);
-}
 
 Function<Integer,Integer,Integer> div(
     std::make_shared<BinaryOp>("/"));
-
 
 Function<Integer,Integer,Integer> mod(
     std::make_shared<BinaryOp>("%"));

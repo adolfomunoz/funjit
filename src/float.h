@@ -28,6 +28,11 @@ public:
 private:
     static Function<Float,Float,Bool> _eq_;
     static Function<Float,Float,Bool> _lt_;
+    static Function<Float,Float> _negate_;
+    static Function<Float,Float,Float> _plus_;
+    static Function<Float,Float,Float> _minus_;
+    static Function<Float,Float,Float> _mul_;
+    static Function<Float,Float,Float> _div_;
 public:
     Bool operator==(const Float& that) const {
         return _eq_(*this, that);
@@ -35,47 +40,37 @@ public:
     Bool operator<(const Float& that) const {
         return _lt_(*this, that);
     }
-    Float operator-() const;
+    Float operator-() const {
+        return _negate_(*this);
+    }
+    Float operator+(const Float& that) const {
+        return _plus_(*this, that);
+    }
+    Float operator-(const Float& that) const {
+        return _minus_(*this, that);
+    }
+    Float operator*(const Float& that) const {
+        return _mul_(*this, that);
+    }
+    Float operator/(const Float& that) const {
+        return _div_(*this, that);
+    }
 };
 
 Function<Float,Float,Bool> Float::_eq_(
     std::make_shared<BinaryOp>("=="));
 Function<Float,Float,Bool> Float::_lt_(
     std::make_shared<BinaryOp>("<"));
-
-Function<Float,Float> _negate_(
+Function<Float,Float> Float::_negate_(
     std::make_shared<PrimitiveFunction>("-"));
-
-inline Float Float::operator-() const {
-    return _negate_(*this);
-}
-
-Function<Float,Float,Float> _plus_(
+Function<Float,Float,Float> Float::_plus_(
     std::make_shared<BinaryOp>("+"));
-
-inline Float operator+(const Float& a, const Float& b) {
-    return _plus_(a, b);
-}
-
-Function<Float,Float,Float> _minus_(
+Function<Float,Float,Float> Float::_minus_(
     std::make_shared<BinaryOp>("-"));
-
-inline Float operator-(const Float& a, const Float& b) {
-    return _minus_(a, b);
-}
-
-Function<Float,Float,Float> _mul_(
+Function<Float,Float,Float> Float::_mul_(
     std::make_shared<BinaryOp>("*"));
-
-inline Float operator*(const Float& a, const Float& b) {
-    return _mul_(a, b);
-}
-
-Function<Float,Float,Float> _div_(
+Function<Float,Float,Float> Float::_div_(
     std::make_shared<BinaryOp>("/"));
 
-inline Float operator/(const Float& a, const Float& b) {
-    return _div_(a, b);
-}
 
 } // namespace funjit
