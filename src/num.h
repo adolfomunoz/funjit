@@ -19,14 +19,6 @@ namespace funjit {
  * default behavior of operators and methods.
  */
 
-/** We first define the concept for Nums */
-template<typename T>
-concept ConceptNum = FunjitType<T> && requires(T a, T b) {
-    { a + b } -> std::same_as<T>;
-    { a - b } -> std::same_as<T>;
-    { a * b } -> std::same_as<T>;
-    {  -a  } -> std::same_as<T>;
-};
 
 /** CRTP for Num instances.
  * Concrete types must define all three arithmetic operators directly;
@@ -35,6 +27,11 @@ concept ConceptNum = FunjitType<T> && requires(T a, T b) {
 template<typename T>
 class InstanceNum {
 };
+
+/** We first define the concept for Nums */
+template<typename T>
+concept ConceptNum = FunjitType<T> && std::derived_from<T, InstanceNum<T>>;
+
 
 /** Typeclass wrapper, a Generic placeholder */
 template<typename T>

@@ -20,14 +20,6 @@ namespace funjit {
  * defalt behavior of operators and methods.
  */
 
-/** We first define the concept for Eqs */
-template<typename T>
-concept ConceptEq = FunjitType<T> && requires(T a, T b) {
-    { a == b } -> std::same_as<Bool>;
-    { a != b } -> std::same_as<Bool>;
-};
-
-
 /** CRTP for Eq instances */
 template<typename T>
 class InstanceEq {
@@ -39,6 +31,10 @@ public:
         return !(static_cast<const T&>(*this) == that);
     }
 };
+
+/** We first define the concept for Eqs */
+template<typename T>
+concept ConceptEq = FunjitType<T> && std::derived_from<T, InstanceEq<T>>;
 
 /** Typeclass wrapper, a Generic placeholder */
 template<typename T>

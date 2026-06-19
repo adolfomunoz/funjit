@@ -14,14 +14,7 @@ namespace funjit {
  * As in Haskell, only '<' needs to be defined by instances; the rest are derived.
  */
 
-/** Concept for Ord — requires Eq plus all four comparison operators */
-template<typename T>
-concept ConceptOrd = ConceptEq<T> && requires(T a, T b) {
-    { a <  b } -> std::same_as<Bool>;
-    { a >  b } -> std::same_as<Bool>;
-    { a <= b } -> std::same_as<Bool>;
-    { a >= b } -> std::same_as<Bool>;
-};
+
 
 
 /** CRTP for Ord instances.
@@ -44,6 +37,10 @@ public:
         return !(static_cast<const T&>(*this) < that);
     }
 };
+
+/** Concept for Ord — requires Eq plus all four comparison operators */
+template<typename T>
+concept ConceptOrd = ConceptEq<T> && std::derived_from<T, InstanceOrd<T>>;
 
 /** Typeclass wrapper, a Generic placeholder. Eq<T> inherits also from generic */
 template<typename T>

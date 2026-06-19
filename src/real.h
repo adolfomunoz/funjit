@@ -7,15 +7,17 @@ namespace funjit {
 
 /** Real is a typeclass for types that are both numeric and ordered, inspired by Haskell's Real typeclass */
 
-/** Concept for Real — requires both Num and Ord */
-template<typename T>
-concept ConceptReal = ConceptNum<T> && ConceptOrd<T>;
 
 
 /** CRTP for Real instances. */
 template<typename T>
 class InstanceReal {
 };
+
+/** Concept for Real — requires both Num and Ord */
+template<typename T>
+concept ConceptReal = ConceptNum<T> && ConceptOrd<T>;
+
 
 /** Typeclass wrapper, a Generic placeholder */
 template<typename T>
