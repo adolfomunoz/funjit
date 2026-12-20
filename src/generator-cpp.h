@@ -70,6 +70,13 @@ class GeneratorCpp : public Generator {
     GeneratorCpp* parent = nullptr; // For future block handling
     std::list<std::unique_ptr<Statement>> statements;
     std::set<std::string> declaredVariables;
+    std::size_t next_temporary = 0;
+
+    // All blocks in a generated function share the root's temporary names.
+    std::string fresh_temporary() {
+        if (parent) return parent->fresh_temporary();
+        return "tmp_" + std::to_string(next_temporary++);
+    }
 
 
     bool first_jit_call = true;
@@ -82,6 +89,7 @@ public:
     void reset() override {
         statements.clear();
         declaredVariables.clear();
+        next_temporary = 0;
     }
 
     GeneratorCpp(const std::string& header = "funjit",
@@ -301,12 +309,12 @@ public:
         return current_expression;
     }
 
-    std::string visit(const IfThenElse& op, const std::vector<const Generable*>& args) override {
+    std::string visit(const IfThenElse&, const std::vector<const Generable*>& args) override {
         if (args[1]->get_op()->is_simple() && args[2]->get_op()->is_simple()) {
             // If the condition is simple, we can generate a straightforward ternary expression
             return "(" + generate(*args[0]) + " ? " + generate(*args[1]) + " : " + generate(*args[2]) + ")";
         } else { //If either branch is complex, we use an if with temporal variables to ensure the condition is only evaluated once and the branches are only evaluated when needed.
-            std::string result_var = "v_" + std::to_string(op.id());
+            const auto result_var = fresh_temporary();
             this->assignment(map_type(args[1]->type()), result_var);
             auto& true_block = this->block("if (" + generate(*args[0]) + ")");
             true_block.assignment("",result_var, true_block.generate(*args[1]));
@@ -316,9 +324,9 @@ public:
         }    
     }
 
-    std::string visit(const Until& op, const std::vector<const Generable*>& args) override {
-        std::string result_var = "v_" + std::to_string(op.id());
-        std::string condition_var = "c_" + std::to_string(op.id());
+    std::string visit(const Until&, const std::vector<const Generable*>& args) override {
+        const auto result_var = fresh_temporary();
+        const auto condition_var = fresh_temporary();
         Symbol symbol(result_var);
         this->assignment(map_type(args[2]->type()), result_var, generate(*args[2]));
         this->assignment("bool", condition_var, args[0]->get_op()->accept(*this, { &symbol }));
