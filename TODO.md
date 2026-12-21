@@ -15,6 +15,7 @@ These items come from a static review. Address them one at a time following [AGE
 ## 10.4 — Types and signatures
 
 - [ ] Investigate why [typeclasses.cc](experiments/typeclasses.cc) emits `generic tmp_0;` for `abs(a)`. The experiment prints the generated source without compiling it.
+  The same invalid declaration prevents JIT compilation of a `Float -> Float` lambda returning `funjit::max(Float(0.0f), curve(x))` with `curve = (_ + 1.0f) * (3.0f - _)`.
 - [ ] Review how [GeneratorCpp](src/generator-cpp.h) parses signature strings, especially arrows inside parentheses. Evaluate using `arguments_tuple` and `return_type` to preserve type structure.
 - [ ] Complete [Integer](src/integer.h) support in [native](src/native.h), [TypeInfo](src/typeinfo.h), and the C++ generator. Test both parameters and return values.
 
