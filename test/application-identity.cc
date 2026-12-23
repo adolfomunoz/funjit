@@ -25,8 +25,6 @@ int main() {
     const bool loops = check("until",
         until(reached_three, decrement, x) - until(reached_seven, decrement, y),
         -4.0f);
-    // Let construction temporaries expire before generation so extra owners
-    // do not cause the generator to copy each branch result into a cache.
     const Float difference =
         ifthenelse(x < y, x - 5.0f, x + 1.0f) -
         ifthenelse(y < x, y + 1.0f, y - 3.0f);

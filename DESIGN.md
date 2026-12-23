@@ -29,3 +29,11 @@ The generator uses these bindings when declaring intermediate results. A compari
 ## 004 — Preserve parameter structure for native declarations
 
 Build the generator's signature from `arguments_tuple` and `return_type`. Each function parameter has its own nested signature, so a callback occupies one argument slot regardless of its arity. The C++ generator uses that structure for both the function pointer declaration and the callable symbol. This keeps the generated parameter list consistent with `native<Function<...>>` even when the display string contains nested arrows.
+
+## 005 ? JIT function pointers borrow their generator's modules
+
+A function pointer returned by `jit` with `GeneratorCpp` remains callable across resets and later compilations until the generator is destroyed. Keep the generator alive for every call through the pointer. Scalar results are ordinary values and can outlive the generator.
+
+Each compilation reserves a unique directory under the working directory. The generator retains successful modules until destruction, including those used to evaluate scalars. A failed compilation, load or symbol lookup releases only its own resources. Cleanup unloads each library before attempting to remove its directory.
+
+See [jit-modules.cc](test/jit-modules.cc) for the lifetime and cleanup tests.

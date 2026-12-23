@@ -20,7 +20,7 @@ if(BUILD_TESTING)
         get_filename_component(name "${source}" NAME_WE)
         add_executable("${name}" "${source}")
         add_dependencies(funjit-tests "${name}")
-        # Each JIT invocation writes the same filenames in its working directory.
+        # Isolate tests that inspect their working directory for leftover files.
         set(test_dir "${CMAKE_CURRENT_BINARY_DIR}/test/${name}")
         file(MAKE_DIRECTORY "${test_dir}")
         add_test(NAME "${name}" COMMAND "${name}" WORKING_DIRECTORY "${test_dir}")

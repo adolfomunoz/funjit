@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <stdexcept>
 #include <filesystem>
+#include <random>
 #include <string>
 #include <list>
 #include <map>
@@ -30,6 +31,40 @@ class GeneratorCpp : public Generator {
         virtual ~Statement() = default;
         virtual std::string code() const = 0;
     };
+
+    // Keep the first use in statement order until we know whether it is shared.
+    struct Expression : Statement {
+        std::string type, name, value;
+        bool shared = false;
+
+        std::string code() const override {
+            if (!shared) return {};
+            return "    " + type + " " + name + " = " + value + ";\n";
+        }
+    };
+
+    std::map<unsigned long, Expression*> expressions;
+    bool building_function = false;
+
+    bool defer_expressions() const {
+        return building_function || (parent && parent->defer_expressions());
+    }
+
+    // Visitors compose strings, so use delimited references internally until
+    // all uses in this block are known. Child block headers belong to the parent.
+    std::string render(const std::string& source) const {
+        std::string result;
+        std::size_t start = 0;
+        for (auto pos = source.find('\x1f'); pos != std::string::npos;
+             pos = source.find('\x1f', start)) {
+            result.append(source, start, pos - start);
+            const auto end = source.find('\x1f', pos + 1);
+            const auto& expr = *expressions.at(std::stoul(source.substr(pos + 1, end - pos - 1)));
+            result += expr.shared ? expr.name : render(expr.value);
+            start = end + 1;
+        }
+        return result.append(source, start);
+    }
 
     class Assignment : public Statement {
         std::string type;
@@ -79,14 +114,43 @@ class GeneratorCpp : public Generator {
     }
 
 
-    bool first_jit_call = true;
-    #ifdef _WIN32  
-    mutable HMODULE handle = nullptr; // Windows handle for DLL
-    #else
-    mutable void* handle = nullptr; // POSIX handle for .so
-    #endif
+    struct Module {
+        std::filesystem::path directory;
+#ifdef _WIN32
+        HMODULE handle = nullptr;
+#else
+        void* handle = nullptr;
+#endif
+
+        Module() {
+            // Reserve the directory atomically, including across processes.
+            const auto root = std::filesystem::current_path();
+            std::random_device random;
+            for (int attempt = 0; attempt < 64; ++attempt) {
+                directory = root / ("funjit-" + std::to_string(random()));
+                if (std::filesystem::create_directory(directory)) return;
+            }
+            throw std::runtime_error("JIT Error: Cannot reserve a module directory.");
+        }
+        Module(const Module&) = delete;
+        Module& operator=(const Module&) = delete;
+
+        ~Module() {
+#ifdef _WIN32
+            if (handle) FreeLibrary(handle);
+#else
+            if (handle) dlclose(handle);
+#endif
+            std::error_code ignored;
+            std::filesystem::remove_all(directory, ignored);
+        }
+    };
+
+    // Keep published functions callable across reset() and later compilations.
+    mutable std::vector<std::unique_ptr<Module>> modules;
 public:
     void reset() override {
+        expressions.clear();
         statements.clear();
         declaredVariables.clear();
         next_temporary = 0;
@@ -96,22 +160,7 @@ public:
         GeneratorCpp* parent = nullptr
     ) : header(header), parent(parent) {}
 
-    // Destructor to ensure any loaded library is freed
-    ~GeneratorCpp() {
-        if (handle) {
-            std::filesystem::remove("funjit_output.cpp");
-            #ifdef _WIN32
-            FreeLibrary(handle);
-            std::filesystem::remove("funjit_output.dll");
-            std::filesystem::remove("funjit_output.obj");
-            std::filesystem::remove("funjit_output.exp");
-            std::filesystem::remove("funjit_output.lib");            
-            #else
-            dlclose(handle);
-            std::filesystem::remove("funjit_output.so");
-            #endif
-        }   
-    }
+    ~GeneratorCpp() override = default;
 private:
     bool is_declared(const std::string& var_name) const {
         bool declared = declaredVariables.find(var_name) != declaredVariables.end();
@@ -162,7 +211,7 @@ public:
         std::stringstream sstr;
         sstr << indent() << header << " {\n";
         for (const auto& statement : statements) {
-            sstr << indent() << statement->code();
+            if (auto line = statement->code(); !line.empty()) sstr << indent() << render(line);
         }
         sstr << indent() << "}\n";
         return sstr.str();
@@ -209,12 +258,19 @@ public:
             arg_ptrs.push_back(&native_args.back());
         }
         sstr << ") {\n";
+        // Only a complete function has a final rendering pass. Direct calls
+        // to generate() must return usable C++ fragments immediately.
+        struct FunctionScope {
+            bool& active;
+            explicit FunctionScope(bool& flag) : active(flag) { active = true; }
+            ~FunctionScope() { active = false; }
+        } scope(building_function);
         std::string current_expression = gen.get_op()->accept(*this, arg_ptrs, {});
         for (const auto& statement : statements) {
-            sstr << indent() << statement->code();
+            if (auto line = statement->code(); !line.empty()) sstr << indent() << render(line);
         }
         if (!current_expression.empty()) {
-            sstr << indent() << "    return " << current_expression << ";\n" << indent() << "}";
+            sstr << indent() << "    return " << render(current_expression) << ";\n" << indent() << "}";
         } else {
             sstr << indent() << "}\n";
         }
@@ -227,15 +283,20 @@ public:
     }
 
     std::string generate(const Generable& gen, const GeneticTypeMapping& mapping) {
-        if (gen.get_op()->is_simple() || (gen.get_op().use_count() <= 1)) {
-//            std::cerr<<"generate simple "<<gen.type()<<" "<<gen.get_op()->id()<<" "<<gen.get_op().use_count()<<std::endl;
-            return gen.generate(*this, mapping);
+        if (gen.get_op()->is_simple() || !defer_expressions()) return gen.generate(*this, mapping);
+
+        const auto id = gen.get_op()->id();
+        if (auto it = expressions.find(id); it != expressions.end()) {
+            it->second->shared = true;
         } else {
-            std::string result_var = "v_" + std::to_string(gen.get_op()->id());
-//            std::cerr<<"generate cached "<<gen.type()<<" "<<gen.get_op()->id()<<" "<<gen.get_op().use_count()<<std::endl;
-            assignment(map_type(gen.type(mapping)), result_var, gen.generate(*this, mapping));
-            return result_var;
+            auto expr = std::make_unique<Expression>();
+            expr->value = gen.generate(*this, mapping);
+            expr->type = map_type(gen.type(mapping));
+            expr->name = "v_" + std::to_string(id);
+            expressions.emplace(id, expr.get());
+            statements.push_back(std::move(expr));
         }
+        return "\x1f" + std::to_string(id) + "\x1f";
     }
 
     std::string visit(const BinaryOp& op, const std::vector<const Generable*>& args, const GeneticTypeMapping& mapping) override {
@@ -287,23 +348,21 @@ public:
     }
 
 
-    /**
-     * @brief Takes raw generated C++ code, compiles it into a shared object (.so/.dll),
-     * loads it dynamically, runs it, and returns the computed float value.
-     */
-    virtual void* raw_function_pointer(const std::string& fun_name, const std::string source_code) const override {
-        const std::string src_filename = "funjit_output.cpp";
-
+    void* raw_function_pointer(const std::string& fun_name, const std::string source_code) const override {
+        auto module = std::make_unique<Module>();
+        // Pass only generated relative paths to the shell, even when the
+        // working directory contains spaces or shell metacharacters.
+        const auto dir = module->directory.filename().string() + "/";
+        const auto src_filename = dir + "module.cpp";
 #ifdef _WIN32
-        const std::string lib_filename = "funjit_output.dll";
-        // Assumes MinGW (g++) is accessible in system PATH.
-        // For MSVC compiler, swap to: "cl /LD /O2 funjit_output.cpp /Fe:funjit_output.dll"
-        const std::string compile_cmd = "g++ -shared -O3 -o " + lib_filename + " " + src_filename;
+        const std::string library = "module.dll";
+        const std::string flags = "-shared -O3";
 #else
-        const std::string lib_filename = "./funjit_output.so";
-        // -fPIC (Position Independent Code) is mandatory for shared libraries on POSIX systems
-        const std::string compile_cmd = "g++ -shared -fPIC -O3 -o " + lib_filename + " " + src_filename;
+        const std::string library = "module.so";
+        const std::string flags = "-shared -fPIC -O3";
 #endif
+        const auto lib_path = module->directory / library;
+        const auto compile_cmd = "g++ " + flags + " -o " + dir + library + " " + src_filename;
 
         // 1. Write source file to disk, wrapping it in extern "C"
         std::ofstream out(src_filename);
@@ -315,53 +374,26 @@ public:
         #endif
         out << "extern \"C\" {\n" << source_code << "\n}\n";
         out.close();
+        if (!out) throw std::runtime_error("JIT Error: Cannot write module source.");
 
         // 2. Invoke host compiler via shell subprocess
         int compile_status = std::system(compile_cmd.c_str());
         if (compile_status != 0) {
-            std::filesystem::remove(src_filename);
             throw std::runtime_error("JIT Error: Compilation step failed. Is g++ installed and in your PATH?");
         }
 
-        // 3. Load library and fetch function pointer across systems
+        // Publish only after loading and symbol lookup both succeed.
 #ifdef _WIN32
-        if (handle) {
-            FreeLibrary(handle);
-            handle = nullptr;
-        }
-        handle = LoadLibraryA(lib_filename.c_str());
-        if (!handle) {
-            throw std::runtime_error("JIT Error: Failed to load compiled DLL.");
-        }
-
-        void* jit_func = reinterpret_cast<void*>(GetProcAddress(handle, fun_name.c_str()));
-        if (!jit_func) {
-            FreeLibrary(handle);
-            throw std::runtime_error("JIT Error: Could not resolve symbol '" + fun_name + "'.");
-        }
+        module->handle = LoadLibraryW(lib_path.c_str());
+        if (!module->handle) throw std::runtime_error("JIT Error: Cannot load DLL.");
+        auto jit_func = reinterpret_cast<void*>(GetProcAddress(module->handle, fun_name.c_str()));
 #else
-        if (handle) {
-            dlclose(handle);
-            handle = nullptr;
-        }
-        // POSIX Linker Execution
-        handle = dlopen(lib_filename.c_str(), RTLD_LAZY);
-        if (!handle) {
-            throw std::runtime_error("JIT Error: Failed to load .so library: " + std::string(dlerror()));
-        }
-
-        // Clear existing errors
-        dlerror();
-
-        void* jit_func = dlsym(handle, fun_name.c_str());
-
-        const char* dlsym_error = dlerror();
-        if (dlsym_error) {
-            dlclose(handle);
-            throw std::runtime_error("JIT Error: Could not resolve symbol '" + fun_name + "': " + std::string(dlsym_error));
-        }
+        module->handle = dlopen(lib_path.c_str(), RTLD_NOW | RTLD_LOCAL);
+        if (!module->handle) throw std::runtime_error(std::string("JIT Error: ") + dlerror());
+        void* jit_func = dlsym(module->handle, fun_name.c_str());
 #endif
-
+        if (!jit_func) throw std::runtime_error("JIT Error: Cannot resolve symbol '" + fun_name + "'.");
+        modules.push_back(std::move(module));
         return jit_func;
     }  
 };
