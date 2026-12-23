@@ -27,9 +27,9 @@ namespace funjit {
  */
 template<typename ... T>
 class Function {
-    std::shared_ptr<Op> op;
+    const std::shared_ptr<Op> op;
 public:
-
+    Function& operator=(const Function&) = delete;
 };
 
 // A deferred argument expression belongs to the caller's generic scope.
@@ -46,6 +46,9 @@ public:
     }
 };
 
+// Generation may invoke the builder repeatedly. Each expansion must describe
+// the same computation for equivalent inputs, and referenced captures must
+// remain valid through every expansion. See ../doc/defining-functions.md.
 template<typename F, typename R, typename... Args>
 class UserFunction : public Op {
     F func;
@@ -225,8 +228,10 @@ Signature signature_of() {
 template<typename P, typename R>
 requires (FunjitType<P> && FunjitType<R>)
 class Function<P, R> : public Generable {
-    std::shared_ptr<Op> op;
+    const std::shared_ptr<Op> op;
 public:
+    Function& operator=(const Function&) = delete;
+
     using return_type = R;
     using arguments_tuple = std::tuple<P>;
     Signature signature() const override { return signature_of<Function>(); }
@@ -272,8 +277,10 @@ public:
 template<typename R, typename P1, typename... Args>
 struct function_bridge<R, std::tuple<P1, Args...>> : public Generable {
 protected:
-    std::shared_ptr<Op> op;
+    const std::shared_ptr<Op> op;
 public:
+    function_bridge& operator=(const function_bridge&) = delete;
+
     const std::shared_ptr<Op>& get_op() const { return op; }
 
     template<typename F>

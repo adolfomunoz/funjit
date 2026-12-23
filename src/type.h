@@ -28,10 +28,12 @@ struct native;
  */
 template<typename Self>
 class Type : public Generable {
-    std::shared_ptr<Op> op;
+    const std::shared_ptr<Op> op;
     friend class Generic;
 public:
     Type(std::shared_ptr<Op> op) : op(op) {}
+    Type(const Type&) = default;
+    Type& operator=(const Type&) = delete;
     const std::shared_ptr<Op>& get_op() const override { return op; }
     std::string type(const GeneticTypeMapping& = {}) const override { return TypeInfo<Self>::name(); }
     std::string generate(Generator& gen, const GeneticTypeMapping& mapping) const override {

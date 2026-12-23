@@ -37,3 +37,11 @@ A function pointer returned by `jit` with `GeneratorCpp` remains callable across
 Each compilation reserves a unique directory under the working directory. The generator retains successful modules until destruction, including those used to evaluate scalars. A failed compilation, load or symbol lookup releases only its own resources. Cleanup unloads each library before attempting to remove its directory.
 
 See [jit-modules.cc](test/jit-modules.cc) for the lifetime and cleanup tests.
+
+## 006 — Keep symbolic bindings immutable
+
+Concrete values, generic values and functions retain their expression node for their lifetime. Copy construction shares the node. We explicitly delete assignment to express the API contract and store a `const std::shared_ptr<Op>` to enforce it internally. The pointer is fixed while the operation's interface stays unchanged.
+
+This prevents a lambda from rebinding a captured FunJIT object between expansions. It also rules out reassigning a local symbolic accumulator in a C++ loop. Native C++ state can still change, so expression builders must remain consistent across expansions.
+
+See [immutable-bindings.cc](test/immutable-bindings.cc) for copy and assignment checks.

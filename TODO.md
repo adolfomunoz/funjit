@@ -2,11 +2,6 @@
 
 These items come from a static review. Address them one at a time following [AGENTS.md](AGENTS.md).
 
-## 10.6 — Purity of C++ lambdas
-
-- [ ] Define and document expectations for side effects and capture lifetimes in [UserFunction](src/function.h).
-- [ ] Determine when lambdas run during a call to `gen.code(f)` followed by `jit(gen, f)`. Distinguish those executions from calls to the compiled native function.
-
 ## Deferred optimizations
 
 ### 10.3 — Scope and dependencies

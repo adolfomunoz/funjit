@@ -10,8 +10,11 @@ namespace funjit {
  */
 class Generic : public Generable {
     std::string type_name;
-    std::shared_ptr<Op> op;
+    const std::shared_ptr<Op> op;
 public:
+    Generic(const Generic&) = default;
+    Generic& operator=(const Generic&) = delete;
+
     template<typename T>
     Generic(const Type<T>& t) : type_name(t.type()), op(t.get_op()) {}
     Generic(std::shared_ptr<Op> op) : type_name("generic"), op(op) {} 
