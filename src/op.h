@@ -14,6 +14,12 @@ namespace funjit {
 
 class Op;
 
+struct Signature {
+    std::string name;
+    std::vector<Signature> parameters;
+    std::string result;
+};
+
 /**
  * @brief This represents anything that can be directly generated into expressions
  * and code.
@@ -22,8 +28,9 @@ class Op;
 class Generable {
 public:
     virtual ~Generable() = default;
-    virtual std::string generate(Generator& gen) const = 0;
-    virtual std::string type() const { return "unknown"; }
+    virtual std::string generate(Generator& gen, const GeneticTypeMapping& mapping) const = 0;
+    virtual std::string type(const GeneticTypeMapping& = {}) const { return "unknown"; }
+    virtual Signature signature() const { return {type(), {}, type()}; }
     virtual const std::shared_ptr<Op>& get_op() const = 0;
 };
 
@@ -45,7 +52,7 @@ public:
     virtual ~Op() = default;
     
     virtual std::string accept(Generator& gen, 
-        const std::vector<const Generable*>& args = {}) const = 0;
+        const std::vector<const Generable*>& args, const GeneticTypeMapping& mapping) const = 0;
  
     // This is used for the case where whatever value, it 
     //  is so simple that doesn't need to be cached in a variable to avoid
@@ -62,11 +69,11 @@ public:
     BinaryOp(const std::string& operation) : op(operation) {}
     virtual ~BinaryOp() = default;
     const std::string& operation() const { return op; }
-    virtual std::string accept(Generator& gen, const std::vector<const Generable*>& args) const override {
+    virtual std::string accept(Generator& gen, const std::vector<const Generable*>& args, const GeneticTypeMapping& mapping) const override {
         if (args.size() != 2) {
             throw std::invalid_argument("BinaryOp requires exactly two arguments");
         }
-        return gen.visit(*this, args);
+        return gen.visit(*this, args, mapping);
     }
 };
 
@@ -76,8 +83,8 @@ public:
     PrimitiveFunction(const std::string& functionName) : name(functionName) {}
     virtual ~PrimitiveFunction() = default;
         const std::string& function_name() const { return name; }
-    virtual std::string accept(Generator& gen, const std::vector<const Generable*>& args) const override {
-        return gen.visit(*this, args);
+    virtual std::string accept(Generator& gen, const std::vector<const Generable*>& args, const GeneticTypeMapping& mapping) const override {
+        return gen.visit(*this, args, mapping);
     }
 };
 
@@ -87,11 +94,11 @@ public:
     Constant(const std::string& val) : value_(val) {}
     virtual ~Constant() = default;
     const std::string& value() const { return value_; }
-    std::string accept(Generator& gen, const std::vector<const Generable*>& args = {}) const override{
+    std::string accept(Generator& gen, const std::vector<const Generable*>& args, const GeneticTypeMapping& mapping) const override{
         if (!args.empty()) {
             throw std::invalid_argument("Constant does not accept any arguments");
         }
-        return gen.visit(*this, args);
+        return gen.visit(*this, args, mapping);
     }
     bool is_simple() const override { return true; }
 };

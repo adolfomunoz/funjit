@@ -26,6 +26,7 @@ class Real : public Generic, public InstanceNum<Real<T>>, public InstanceEq<Real
 public:
     using Generic::Generic;
     static std::string generic_name() { return T::generic_name(); }
+    std::string variable_name() const override { return generic_name(); }
 
     template<typename U>
     static constexpr bool satisfies = ConceptReal<U>;

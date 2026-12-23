@@ -3,6 +3,7 @@
 #include "generic.h"
 #include "function.h"
 #include "float.h"
+#include "integer.h"
 #include "bool.h"
 
 namespace funjit {
@@ -30,6 +31,11 @@ struct TypeInfo<Typeclass<T>> {
     }
 };
 
+
+template<>
+struct TypeInfo<Integer> {
+    static std::string name() { return "Integer"; }
+};
 
 template<>
 struct TypeInfo<Float> {

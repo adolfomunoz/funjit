@@ -1,6 +1,7 @@
 #pragma once
 #include "bool.h"
 #include "float.h"
+#include "integer.h"
 #include "function.h"
 
 namespace funjit {
@@ -41,6 +42,12 @@ template<>
 struct native<Float> {
     using type = float;
     static const char* type_name() { return "float"; }
+};
+
+template<>
+struct native<Integer> {
+    using type = int;
+    static const char* type_name() { return "int"; }
 };
 
 /**

@@ -43,6 +43,7 @@ class Eq : public Generic {
 public:
     using Generic::Generic; // Inherit constructors
     static std::string generic_name() { return T::generic_name(); }
+    std::string variable_name() const override { return generic_name(); }
 
     // Concept check for Eq. Every typeclass defined like this should have this "satisfies" member to allow compile-time checks.
     template<typename U>

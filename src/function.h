@@ -32,21 +32,48 @@ public:
 
 };
 
+// A deferred argument expression belongs to the caller's generic scope.
+class ScopedArgument : public Op {
+    std::shared_ptr<Op> expression;
+    GeneticTypeMapping caller;
+public:
+    ScopedArgument(const std::shared_ptr<Op>& expression, const GeneticTypeMapping& caller)
+        : expression(expression), caller(caller) {}
+
+    std::string accept(Generator& gen, const std::vector<const Generable*>& args,
+                       const GeneticTypeMapping&) const override {
+        return expression->accept(gen, args, caller);
+    }
+};
+
 template<typename F, typename R, typename... Args>
 class UserFunction : public Op {
     F func;
+
+    template<typename Arg>
+    static void bind(GeneticTypeMapping& local, const Generable& value,
+                     const GeneticTypeMapping& caller) {
+        if constexpr (requires { Arg::generic_name(); }) {
+            const auto name = Arg::generic_name();
+            const auto type = value.type(caller);
+            if (type == "generic" || type == "unknown") return;
+            auto [it, inserted] = local.emplace(name, type);
+            if (!inserted && it->second != type)
+                throw std::invalid_argument("Conflicting types for generic " + name);
+        }
+    }
+
+    static std::shared_ptr<Op> argument(const Generable& value, const GeneticTypeMapping& caller) {
+        if (caller.empty() || value.get_op()->is_simple()) return value.get_op();
+        return std::make_shared<ScopedArgument>(value.get_op(), caller);
+    }
 public:
 // Helper function that uses a parameter pack expansion (Is...) to unpack the vector
     template<size_t... Is>
-    std::string generate_with_tuple(Generator& gen, const std::vector<const Generable*>& args, std::index_sequence<Is...>) const {
-        using ArgTuple = std::tuple<Args...>;
-        
-        // Reconstruct each argument by wrapping its Op in the expected frontend type.
-        // We cannot static_cast Generable* to an unrelated type (e.g. Float* to Num<generic::a>&),
-        // so we construct a proper object of the right type from the underlying Op instead.
-        return func(
-            typename std::tuple_element<Is, ArgTuple>::type(args[Is]->get_op())...
-        ).get_op()->accept(gen, {});
+    std::string generate_with_tuple(Generator& gen, const std::vector<const Generable*>& args, const GeneticTypeMapping& mapping, std::index_sequence<Is...>) const {
+        GeneticTypeMapping local;
+        (bind<Args>(local, *args[Is], mapping), ...);
+        return func(Args(argument(*args[Is], mapping))...).get_op()->accept(gen, {}, local);
     }
 
 public:
@@ -54,9 +81,9 @@ public:
     UserFunction(F&& func) : func(std::move(func)) {}
     virtual ~UserFunction() = default;
 
-    std::string accept(Generator& gen, const std::vector<const Generable*>& args) const override {
+    std::string accept(Generator& gen, const std::vector<const Generable*>& args, const GeneticTypeMapping& mapping) const override {
         // Create an index sequence matching the number of arguments (e.g., 0, 1, 2...)
-        return generate_with_tuple(gen, args, std::make_index_sequence<sizeof...(Args)>{});
+        return generate_with_tuple(gen, args, mapping, std::make_index_sequence<sizeof...(Args)>{});
     }
 };
 
@@ -70,13 +97,13 @@ public:
             func(func), num_args(num_args), arg1(arg1) { }
 
 
-    std::string accept(Generator& gen, const std::vector<const Generable*>& args) const override {
+    std::string accept(Generator& gen, const std::vector<const Generable*>& args, const GeneticTypeMapping& mapping) const override {
         if (args.size() != num_args) {
             throw std::invalid_argument("Expected " + std::to_string(num_args) + " arguments, but got " + std::to_string(args.size()));
         }
         std::vector<const Generable*> new_args = {&arg1};
         new_args.insert(new_args.end(), args.begin(), args.end());
-        return func->accept(gen, new_args);
+        return func->accept(gen, new_args, mapping);
     }
 };
 
@@ -182,6 +209,18 @@ template<typename T> struct is_function : std::false_type {};
 template<typename... Args> struct is_function<Function<Args...>> : std::true_type {};
 template<typename R, typename T> struct is_function<function_bridge<R, T>> : std::true_type {};
 
+template<typename T>
+Signature signature_of() {
+    const auto name = TypeInfo<T>::name();
+    if constexpr (requires { typename T::arguments_tuple; }) {
+        return [&]<typename... Params>(std::tuple<Params...>*) {
+            return Signature{name, {signature_of<Params>()...}, TypeInfo<typename T::return_type>::name()};
+        }(static_cast<typename T::arguments_tuple*>(nullptr));
+    } else {
+        return {name, {}, name};
+    }
+}
+
 // Specialization for functions with one parameter
 template<typename P, typename R>
 requires (FunjitType<P> && FunjitType<R>)
@@ -190,6 +229,7 @@ class Function<P, R> : public Generable {
 public:
     using return_type = R;
     using arguments_tuple = std::tuple<P>;
+    Signature signature() const override { return signature_of<Function>(); }
 
     const std::shared_ptr<Op>& get_op() const { 
         return op; 
@@ -206,11 +246,11 @@ public:
     Function(const Function<P,R>& that) : 
         op(that.op) {}
 
-    std::string generate(Generator& gen) const override {
+    std::string generate(Generator& gen, const GeneticTypeMapping& mapping) const override {
         throw std::logic_error("Cannot generate a bare function value without arguments");
     }
 
-    std::string generate(Generator& gen, const P& arg) const { return op->accept(gen, {arg}); }
+    std::string generate(Generator& gen, const P& arg) const { return op->accept(gen, {&arg}, {});}
     
     R operator()(const P& arg) const requires (ConcreteType<P>){ 
         return R(std::make_shared<Curried<P>>(op, 0, arg));
@@ -223,7 +263,7 @@ public:
         );
     }
     
-    std::string type() const override { return TypeInfo<Function<P, R>>::name(); }
+    std::string type(const GeneticTypeMapping& = {}) const override { return TypeInfo<Function<P, R>>::name(); }
 
 };
 
@@ -250,12 +290,12 @@ public:
     function_bridge(const function_bridge<R, std::tuple<P1, Args...>>& that) : 
         op(that.op) {}
 
-    std::string generate(Generator& gen) const override {
+    std::string generate(Generator& gen, const GeneticTypeMapping& mapping) const override {
         throw std::logic_error("Cannot generate a bare function value without arguments");
     }
 
     std::string generate(Generator& gen, const P1& arg1, const Args&... args) const { 
-        return op->accept(gen, {arg1, args...}); 
+        return op->accept(gen, {&arg1, &args...}, {});
     }
     
     Function<Args..., R> operator()(const P1& arg1) const requires ConcreteType<P1> {
@@ -285,11 +325,12 @@ class Function<P1, Rest...> :
         std::declval<typename Function<Rest...>::arguments_tuple>()))> {
 public:
     using return_type = typename Function<Rest...>::return_type;
+    Signature signature() const override { return signature_of<Function>(); }
     using arguments_tuple = decltype(std::tuple_cat(
         std::declval<std::tuple<P1>>(), 
         std::declval<typename Function<Rest...>::arguments_tuple>()));
 
-    std::string type() const override { return TypeInfo<Function<P1, Rest...>>::name(); }
+    std::string type(const GeneticTypeMapping& = {}) const override { return TypeInfo<Function<P1, Rest...>>::name(); }
 
     using function_bridge<return_type, arguments_tuple>::function_bridge;
 };

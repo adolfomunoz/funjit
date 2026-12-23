@@ -33,22 +33,30 @@ class Type : public Generable {
 public:
     Type(std::shared_ptr<Op> op) : op(op) {}
     const std::shared_ptr<Op>& get_op() const override { return op; }
-    std::string type() const override { return TypeInfo<Self>::name(); }
-    std::string generate(Generator& gen) const override {
-        return op->accept(gen, {});
+    std::string type(const GeneticTypeMapping& = {}) const override { return TypeInfo<Self>::name(); }
+    std::string generate(Generator& gen, const GeneticTypeMapping& mapping) const override {
+        return op->accept(gen, {}, mapping);
     }
 };
 
 
 
 class Symbol : public Generable {
+    std::string type_name;
     std::shared_ptr<Op> op;
     
 public:
-    Symbol(const std::string& name) : op(std::make_shared<Constant>(name)) {}
+    Symbol(const std::string& name, const std::string& type_name)
+        : type_name(type_name), op(std::make_shared<Constant>(name)) {}
+    Symbol(const std::string& name, const Signature& signature)
+        : type_name(signature.name) {
+        if (signature.parameters.empty()) op = std::make_shared<Constant>(name);
+        else op = std::make_shared<PrimitiveFunction>(name);
+    }
+    std::string type(const GeneticTypeMapping& = {}) const override { return type_name; }
     virtual ~Symbol() = default;
-    virtual std::string generate(Generator& gen) const override {
-        return op->accept(gen, {});
+    virtual std::string generate(Generator& gen, const GeneticTypeMapping& mapping) const override {
+        return op->accept(gen, {}, mapping);
     }
     const std::shared_ptr<Op>& get_op() const override { return op; }
 };

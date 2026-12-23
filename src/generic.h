@@ -16,9 +16,14 @@ public:
     Generic(const Type<T>& t) : type_name(t.type()), op(t.get_op()) {}
     Generic(std::shared_ptr<Op> op) : type_name("generic"), op(op) {} 
     const std::shared_ptr<Op>& get_op() const override { return op; } 
-    std::string type() const override { return type_name; }
-    std::string generate(Generator& gen) const override {
-        return op->accept(gen, {});
+    virtual std::string variable_name() const { return {}; }
+    std::string type(const GeneticTypeMapping& mapping = {}) const override {
+        if (type_name != "generic") return type_name;
+        auto it = mapping.find(variable_name());
+        return it == mapping.end() ? type_name : it->second;
+    }
+    std::string generate(Generator& gen, const GeneticTypeMapping& mapping) const override {
+        return op->accept(gen, {}, mapping);
     }
 };
 
@@ -27,6 +32,7 @@ public:
     public: \
         using funjit::Generic::Generic; \
         static std::string generic_name() { return #name; } \
+        std::string variable_name() const override { return generic_name(); } \
     };
     
 

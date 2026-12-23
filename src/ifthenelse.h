@@ -9,11 +9,11 @@ class IfThenElse : public Op {
 public:
     IfThenElse() = default;
     virtual ~IfThenElse() = default;
-    std::string accept(Generator& gen, const std::vector<const Generable*>& args) const override {
+    std::string accept(Generator& gen, const std::vector<const Generable*>& args, const GeneticTypeMapping& mapping) const override {
         if (args.size() != 3) {
             throw std::invalid_argument("IfThenElse requires exactly three arguments");
         }
-        return gen.visit(*this, args);
+        return gen.visit(*this, args, mapping);
     }
 };
 

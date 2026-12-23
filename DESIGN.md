@@ -19,3 +19,13 @@ See [src/function.h](src/function.h) and [src/op.h](src/op.h) for the implementa
 [GeneratorCpp](src/generator-cpp.h) allocates fresh `tmp_*` names for loop state and complex conditional results. All blocks share one counter per generated function. Using a primitive's ID here would cause independent applications to overwrite each other's state.
 
 Keep `v_*` names tied to the outermost expression node for subexpression reuse. See [application-identity.cc](test/application-identity.cc) for the regression test.
+
+## 003 — Scope generic type bindings to each lambda application
+
+During generation, `UserFunction` builds a local `GeneticTypeMapping` from its declared generic parameters and the types of its actual arguments in the caller's scope. A deferred argument expression keeps the caller's bindings. This lets two nested lambdas use the same variable name for different types.
+
+The generator uses these bindings when declaring intermediate results. A comparison can return `Bool` while its operands require `Float` temporaries, so the final result type alone cannot determine their types. Compile-time substitution still determines the public application signature.
+
+## 004 — Preserve parameter structure for native declarations
+
+Build the generator's signature from `arguments_tuple` and `return_type`. Each function parameter has its own nested signature, so a callback occupies one argument slot regardless of its arity. The C++ generator uses that structure for both the function pointer declaration and the callable symbol. This keeps the generated parameter list consistent with `native<Function<...>>` even when the display string contains nested arrows.

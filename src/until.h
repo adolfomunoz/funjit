@@ -9,11 +9,11 @@ class Until : public Op {
 public:
     Until() = default;
     virtual ~Until() = default;
-    std::string accept(Generator& gen, const std::vector<const Generable*>& args) const override {
+    std::string accept(Generator& gen, const std::vector<const Generable*>& args, const GeneticTypeMapping& mapping) const override {
         if (args.size() != 3) {
             throw std::invalid_argument("Until requires exactly three arguments");
         }
-        return gen.visit(*this, args);
+        return gen.visit(*this, args, mapping);
     }
 };
 

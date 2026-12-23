@@ -169,82 +169,21 @@ public:
     }
 
 private:
-    std::map<std::string, std::string> type_mappings = {
-        {"Float", "float"},
-        {"Bool", "bool"}
-    };
-
-    std::map<std::string, std::string> native_type_mappings = {
+    const std::map<std::string, std::string> type_mappings = {
         {"Float", native<Float>::type_name()},
-        {"Bool", native<Bool>::type_name()}
+        {"Bool", native<Bool>::type_name()},
+        {"Integer", native<Integer>::type_name()}
     };
 
-    static std::string strip_spaces(const std::string& s) {
-        std::string out;
-        for (char c : s) if (c != ' ') out += c;
-        return out;
-    }
-
-    std::string map_native_return(const std::string& funjit_type) const {
-        // Tokenize on "->" separators, strip spaces, take the rightmost token
-        std::string last;
-        std::string::size_type pos = 0;
-        while (pos < funjit_type.size()) {
-            auto arrow = funjit_type.find("->", pos);
-            std::string token = strip_spaces((arrow == std::string::npos)
-                ? funjit_type.substr(pos)
-                : funjit_type.substr(pos, arrow - pos));
-            if (!token.empty()) last = token;
-            if (arrow == std::string::npos) break;
-            pos = arrow + 2;
+    std::string parameter_declaration(const Signature& sig, const std::string& name) const {
+        if (sig.parameters.empty()) return map_type(sig.name) + (name.empty() ? "" : " " + name);
+        std::string declaration = map_type(sig.result) + " (*" + name + ")(";
+        for (std::size_t i = 0; i < sig.parameters.size(); ++i) {
+            if (i) declaration += ", ";
+            declaration += parameter_declaration(sig.parameters[i], "");
         }
-        auto it = native_type_mappings.find(last);
-        if (it != native_type_mappings.end()) return it->second;
-        return last;
+        return declaration + ")";
     }
-
-    std::string map_native_args(const std::string& funjit_type) const {
-        // Collect all tokens split on "->", strip spaces
-        std::vector<std::string> tokens;
-        std::string::size_type pos = 0;
-        while (pos < funjit_type.size()) {
-            auto arrow = funjit_type.find("->", pos);
-            std::string token = strip_spaces((arrow == std::string::npos)
-                ? funjit_type.substr(pos)
-                : funjit_type.substr(pos, arrow - pos));
-            if (!token.empty()) tokens.push_back(token);
-            if (arrow == std::string::npos) break;
-            pos = arrow + 2;
-        }
-        // All tokens except the rightmost are parameters
-        std::string result = "(";
-        for (std::size_t i = 0; i + 1 < tokens.size(); ++i) {
-            if (i > 0) result += ", ";
-            auto it = native_type_mappings.find(tokens[i]);
-            result += (it != native_type_mappings.end() ? it->second : tokens[i]);
-            result += " p_" + std::to_string(i);
-        }
-        result += ")";
-        return result;
-    }
-
-    std::vector<Symbol> symbol_native_args(const std::string& funjit_type) const {
-        // Count tokens split on "->"; all except the rightmost become parameters
-        std::vector<Symbol> result;
-        std::string::size_type pos = 0;
-        std::size_t index = 0;
-        while (pos < funjit_type.size()) {
-            auto arrow = funjit_type.find("->", pos);
-            // If there is a next arrow, this token is a parameter
-            if (arrow != std::string::npos) {
-                result.emplace_back("p_" + std::to_string(index++));
-            }
-            if (arrow == std::string::npos) break;
-            pos = arrow + 2;
-        }
-        return result;
-    }
-
     std::string map_type(const std::string& funjit_type) const {
         auto it = type_mappings.find(funjit_type);
         if (it != type_mappings.end()) {
@@ -257,13 +196,20 @@ public:
     std::string code(const Generable& gen) override {
         std::stringstream sstr;
         reset(); // Clear any previous state
-        std::vector<Symbol> native_args = symbol_native_args(gen.type());
+        const auto sig = gen.signature();
+        std::vector<Symbol> native_args;
+        native_args.reserve(sig.parameters.size());
         std::vector<const Generable*> arg_ptrs;
-        for (const auto& sym : native_args) {
-            arg_ptrs.push_back(&sym);
+        sstr << indent() << map_type(sig.result) << " " << header << "(";
+        for (std::size_t i = 0; i < sig.parameters.size(); ++i) {
+            const auto name = "p_" + std::to_string(i);
+            if (i) sstr << ", ";
+            sstr << parameter_declaration(sig.parameters[i], name);
+            native_args.emplace_back(name, sig.parameters[i]);
+            arg_ptrs.push_back(&native_args.back());
         }
-        std::string current_expression = gen.get_op()->accept(*this, arg_ptrs);
-        sstr << indent() << map_native_return(gen.type()) << " " << header << map_native_args(gen.type()) << " {\n";
+        sstr << ") {\n";
+        std::string current_expression = gen.get_op()->accept(*this, arg_ptrs, {});
         for (const auto& statement : statements) {
             sstr << indent() << statement->code();
         }
@@ -280,26 +226,26 @@ public:
         return dynamic_cast<Block*>(statements.back().get())->generator();
     }
 
-    std::string generate(const Generable& gen) {
+    std::string generate(const Generable& gen, const GeneticTypeMapping& mapping) {
         if (gen.get_op()->is_simple() || (gen.get_op().use_count() <= 1)) {
 //            std::cerr<<"generate simple "<<gen.type()<<" "<<gen.get_op()->id()<<" "<<gen.get_op().use_count()<<std::endl;
-            return gen.get_op()->accept(*this, {});
+            return gen.generate(*this, mapping);
         } else {
             std::string result_var = "v_" + std::to_string(gen.get_op()->id());
 //            std::cerr<<"generate cached "<<gen.type()<<" "<<gen.get_op()->id()<<" "<<gen.get_op().use_count()<<std::endl;
-            assignment(map_type(gen.type()), result_var, gen.get_op()->accept(*this, {}));
+            assignment(map_type(gen.type(mapping)), result_var, gen.generate(*this, mapping));
             return result_var;
         }
     }
 
-    std::string visit(const BinaryOp& op, const std::vector<const Generable*>& args) override {
-        return "(" + generate(*args[0]) + " " + op.operation() + " " + generate(*args[1]) + ")";
+    std::string visit(const BinaryOp& op, const std::vector<const Generable*>& args, const GeneticTypeMapping& mapping) override {
+        return "(" + generate(*args[0], mapping) + " " + op.operation() + " " + generate(*args[1], mapping) + ")";
     }
 
-    std::string visit(const PrimitiveFunction& op, const std::vector<const Generable*>& args) override {
+    std::string visit(const PrimitiveFunction& op, const std::vector<const Generable*>& args, const GeneticTypeMapping& mapping) override {
         std::string current_expression = op.function_name() + "(";
         for (const auto& arg : args) {
-            current_expression += generate(*arg) + ", ";
+            current_expression += generate(*arg, mapping) + ", ";
         }
         if (!args.empty()) {
             current_expression.pop_back(); // Remove the last space
@@ -309,34 +255,34 @@ public:
         return current_expression;
     }
 
-    std::string visit(const IfThenElse&, const std::vector<const Generable*>& args) override {
+    std::string visit(const IfThenElse&, const std::vector<const Generable*>& args, const GeneticTypeMapping& mapping) override {
         if (args[1]->get_op()->is_simple() && args[2]->get_op()->is_simple()) {
             // If the condition is simple, we can generate a straightforward ternary expression
-            return "(" + generate(*args[0]) + " ? " + generate(*args[1]) + " : " + generate(*args[2]) + ")";
+            return "(" + generate(*args[0], mapping) + " ? " + generate(*args[1], mapping) + " : " + generate(*args[2], mapping) + ")";
         } else { //If either branch is complex, we use an if with temporal variables to ensure the condition is only evaluated once and the branches are only evaluated when needed.
             const auto result_var = fresh_temporary();
-            this->assignment(map_type(args[1]->type()), result_var);
-            auto& true_block = this->block("if (" + generate(*args[0]) + ")");
-            true_block.assignment("",result_var, true_block.generate(*args[1]));
+            this->assignment(map_type(args[1]->type(mapping)), result_var);
+            auto& true_block = this->block("if (" + generate(*args[0], mapping) + ")");
+            true_block.assignment("",result_var, true_block.generate(*args[1], mapping));
             auto& false_block = this->block("else");
-            false_block.assignment("",result_var, false_block.generate(*args[2]));
+            false_block.assignment("",result_var, false_block.generate(*args[2], mapping));
             return result_var;
         }    
     }
 
-    std::string visit(const Until&, const std::vector<const Generable*>& args) override {
+    std::string visit(const Until&, const std::vector<const Generable*>& args, const GeneticTypeMapping& mapping) override {
         const auto result_var = fresh_temporary();
         const auto condition_var = fresh_temporary();
-        Symbol symbol(result_var);
-        this->assignment(map_type(args[2]->type()), result_var, generate(*args[2]));
-        this->assignment("bool", condition_var, args[0]->get_op()->accept(*this, { &symbol }));
+        Symbol symbol(result_var, args[2]->type(mapping));
+        this->assignment(map_type(symbol.type()), result_var, generate(*args[2], mapping));
+        this->assignment("bool", condition_var, args[0]->get_op()->accept(*this, { &symbol }, mapping));
         auto& loop_block = this->block("while (!" + condition_var + ")");
-        loop_block.assignment("", result_var, args[1]->get_op()->accept(loop_block, { &symbol }));
-        loop_block.assignment("", condition_var, args[0]->get_op()->accept(loop_block, { &symbol }));
+        loop_block.assignment("", result_var, args[1]->get_op()->accept(loop_block, { &symbol }, mapping));
+        loop_block.assignment("", condition_var, args[0]->get_op()->accept(loop_block, { &symbol }, mapping));
         return result_var;
     }
 
-    std::string visit(const Constant& op, const std::vector<const Generable*>& args) override {
+    std::string visit(const Constant& op, const std::vector<const Generable*>& args, const GeneticTypeMapping& mapping) override {
         return op.value();
     }
 
